@@ -79,9 +79,6 @@
   #banner { position: fixed; left: 50%; top: 40%; transform: translate(-50%,-50%); font-size: 48px; font-weight: bold; text-shadow: 0 3px 10px #000; display: none; text-align: center; pointer-events: none; }
   #banner small { display: block; font-size: 18px; color: #ddd; }
 </style>
-<script type="importmap">
-  { "imports": { "three": "./vendor/three.module.js" } }
-</script>
 </head>
 <body>
 
@@ -95,11 +92,12 @@
     <button id="btnCreate">방 만들기</button>
     <div class="divider">— 또는 초대코드로 참가 —</div>
     <div class="row">
-      <input id="code" type="text" maxlength="6" placeholder="ABC123">
+      <input id="code" type="text" maxlength="12" autocomplete="off" placeholder="ABC123">
       <button id="btnJoin" class="alt">참가</button>
     </div>
     <div class="err" id="err"></div>
     <div class="help">
+      <span style="float:right;color:#4a5560">v3</span>
       <kbd>WASD</kbd> 이동 · <kbd>Shift</kbd> 달리기 · <kbd>C</kbd> 앉기 · <kbd>Space</kbd> 점프<br>
       <kbd>좌클릭</kbd> 사격 · <kbd>우클릭</kbd> 조준 · <kbd>R</kbd> 재장전 · <kbd>1</kbd>/<kbd>2</kbd> 무기 교체<br>
       <kbd>Tab</kbd> 점수판 · <kbd>Enter</kbd> 채팅 · <kbd>Esc</kbd> 메뉴
@@ -148,7 +146,26 @@
   </div>
 </div>
 
-<script src="vendor/peerjs.min.js"></script>
-<script type="module" src="game.js"></script>
+<script>
+  // 에러가 나면 메뉴 화면에 보여줌 (원인 파악용)
+  window.addEventListener('error', function (e) {
+    var el = document.getElementById('err');
+    var msg = String(e.message || e);
+    if (/webgl/i.test(msg)) msg = '이 컴퓨터/브라우저에서 3D(WebGL)가 꺼져 있어요. 크롬 설정 > 시스템 > 그래픽 가속 사용을 켜보세요. [' + msg + ']';
+    if (el) el.textContent = '오류: ' + msg + ' (' + (e.filename || '').split('/').pop() + ':' + (e.lineno || '') + ')';
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var el = document.getElementById('err');
+    if (el) el.textContent = '오류: ' + (e.reason && e.reason.message || e.reason);
+  });
+  setTimeout(function () {
+    if (!window.__fp7Loaded) {
+      var el = document.getElementById('err');
+      if (el && !el.textContent) el.textContent = '게임을 불러오지 못했어요. 크롬/엣지 최신 버전에서 열거나 새로고침(Ctrl+F5) 해보세요.';
+    }
+  }, 6000);
+</script>
+<script src="vendor/peerjs.min.js?v=3"></script>
+<script type="module" src="game.js?v=3"></script>
 </body>
 </html>

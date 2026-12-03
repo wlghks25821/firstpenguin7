@@ -1,6 +1,13 @@
-import * as THREE from 'three';
-import { BOXES, HALF_X, HALF_Z } from './map.js';
-import { Room } from './room.js';
+import * as THREE from './vendor/three.module.js';
+import { BOXES, HALF_X, HALF_Z } from './map.js?v=3';
+import { Room } from './room.js?v=3';
+window.__fp7Loaded = true;
+
+// 사지방처럼 저장소가 막힌 브라우저에서도 멈추지 않게
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -14,7 +21,7 @@ const BASE_FOV = 75, GRAV = 20, JUMP = 7.5;
 const EYE = 1.6, EYE_C = 1.1, H = 1.75, H_C = 1.2, R = 0.3;
 const TEAM_NAME = { red: '레드팀', blue: '블루팀' };
 
-let sens = parseFloat(localStorage.getItem('fp7_sens') || '1');
+let sens = parseFloat(store.get('fp7_sens') || '1');
 
 // ================= 렌더러 =================
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -294,6 +301,9 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 // ================= 사운드 (코드로 합성) =================
 let actx = null, noiseBuf = null;
 function audio() {
+  try { return audioInit(); } catch (e) { console.warn('audio off', e); actx = null; return null; }
+}
+function audioInit() {
   if (!actx) {
     actx = new (window.AudioContext || window.webkitAudioContext)();
     noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate);
@@ -846,22 +856,42 @@ loop();
 
 // ================= 메뉴 =================
 const nameIn = $('name'), codeIn = $('code');
-nameIn.value = localStorage.getItem('fp7_name') || '';
+nameIn.value = store.get('fp7_name') || '';
 const params = new URLSearchParams(location.search);
 if (params.get('room')) { codeIn.value = params.get('room').toUpperCase(); setTimeout(() => (nameIn.value ? $('btnJoin') : nameIn).focus(), 50); }
 function getName() {
   const n = nameIn.value.trim();
   if (!n) { $('err').textContent = '닉네임을 입력하세요.'; nameIn.focus(); return null; }
-  localStorage.setItem('fp7_name', n);
+  store.set('fp7_name', n);
   return n;
 }
 $('btnCreate').onclick = () => { const name = getName(); if (name) { audio(); if (!connecting) createRoom(name); } };
 $('btnJoin').onclick = () => {
   const name = getName(); if (!name) return;
-  const code = codeIn.value.trim().toUpperCase();
+  const code = cleanCode(codeIn.value); codeIn.value = code;
   if (code.length !== 6) { $('err').textContent = '6자리 초대코드를 입력하세요.'; codeIn.focus(); return; }
   audio(); if (!connecting) joinRoom(name, code);
 };
+// 한글 입력 상태로 코드를 쳐도 영문으로 바꿔줌 (ㅁ→A, 마→AK ...)
+const KO = { 'ㅁ':'A','ㅠ':'B','ㅊ':'C','ㅇ':'D','ㄷ':'E','ㄹ':'F','ㅎ':'G','ㅗ':'H','ㅑ':'I','ㅓ':'J','ㅏ':'K','ㅣ':'L','ㅡ':'M','ㅜ':'N','ㅐ':'O','ㅔ':'P','ㅂ':'Q','ㄱ':'R','ㄴ':'S','ㅅ':'T','ㅕ':'U','ㅍ':'V','ㅈ':'W','ㅌ':'X','ㅛ':'Y','ㅋ':'Z',
+  'ㅒ':'O','ㅖ':'P','ㅃ':'Q','ㄲ':'R','ㄸ':'E','ㅆ':'T','ㅉ':'W',
+  'ㅘ':'HK','ㅙ':'HO','ㅚ':'HL','ㅝ':'NJ','ㅞ':'NP','ㅟ':'NL','ㅢ':'ML',
+  'ㄳ':'RT','ㄵ':'SW','ㄶ':'SG','ㄺ':'FR','ㄻ':'FA','ㄼ':'FQ','ㄽ':'FT','ㄾ':'FX','ㄿ':'FV','ㅀ':'FG','ㅄ':'QT' };
+const KO_L = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', KO_V = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+const KO_T = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
+function cleanCode(v) {
+  let out = '';
+  for (const ch of String(v)) {
+    const c = ch.charCodeAt(0);
+    if (c >= 0xac00 && c <= 0xd7a3) {
+      const i = c - 0xac00;
+      out += [KO_L[Math.floor(i / 588)], KO_V[Math.floor((i % 588) / 28)], KO_T[i % 28]].map((j) => (j ? KO[j] : '')).join('');
+    } else out += KO[ch] || ch;
+  }
+  return out.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+}
+codeIn.addEventListener('compositionend', () => setTimeout(() => (codeIn.value = cleanCode(codeIn.value))));
+codeIn.addEventListener('blur', () => (codeIn.value = cleanCode(codeIn.value)));
 codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').click(); });
 nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') (codeIn.value ? $('btnJoin') : $('btnCreate')).click(); });
 
@@ -875,4 +905,4 @@ $('btnCopy').onclick = async () => {
 };
 const sensIn = $('sens');
 sensIn.value = sens; $('sensTxt').textContent = sens.toFixed(1);
-sensIn.oninput = () => { sens = parseFloat(sensIn.value); $('sensTxt').textContent = sens.toFixed(1); localStorage.setItem('fp7_sens', sens); };
+sensIn.oninput = () => { sens = parseFloat(sensIn.value); $('sensTxt').textContent = sens.toFixed(1); store.set('fp7_sens', sens); };
