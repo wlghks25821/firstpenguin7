@@ -1,5 +1,5 @@
 // 방장 브라우저에서 돌아가는 게임 서버 로직 (설치 필요 없음)
-import { BOXES } from './map.js?v=7';
+import { MAPS, isSolid } from './map.js?v=8';
 const MAX_PLAYERS = 12;
 const WIN_SCORE = 30;
 const RESPAWN_MS = 3000;
@@ -14,9 +14,10 @@ const WEAP = {
 const NADES_PER_LIFE = 2, NADE_RADIUS = 7, NADE_MAX_DMG = 120;
 
 // 벽 뒤에 숨으면 수류탄 피해를 안 받도록 시야 검사용 상자 목록
-const SOLID = BOXES.map(([x, y, z, w, h, d]) => [x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2]);
-function blocked(a, b) {
-  for (const box of SOLID) {
+const SOLIDS = MAPS.map((M) => M.boxes.filter((b) => isSolid(b[6])).map(([x, y, z, w, h, d]) => [x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2]));
+const KILLS_PER_MAP = 10;
+function blocked(a, b, solid) {
+  for (const box of solid) {
     let t0 = 0, t1 = 1, hit = true;
     for (let i = 0; i < 3; i++) {
       const d = b[i] - a[i];
@@ -41,6 +42,7 @@ export class Room {
     this.players = new Map();
     this.scores = { red: 0, blue: 0 };
     this.ended = false;
+    this.mapIndex = 0;
     this.nextId = 1;
     this.timer = setInterval(() => this.snapshot(), 50);
   }
@@ -58,7 +60,7 @@ export class Room {
       lastShot: 0, pending: 0, spawnAt: 0, nadesLeft: NADES_PER_LIFE, nades: new Map(),
     };
     this.players.set(me.id, me);
-    link.send({ t: 'welcome', id: me.id, code: this.code, team: me.team, win: WIN_SCORE });
+    link.send({ t: 'welcome', id: me.id, code: this.code, team: me.team, win: WIN_SCORE, map: this.mapIndex });
     this.respawn(me);
     this.roster();
     this.broadcast({ t: 'chat', sys: true, msg: `${name} 님이 입장했어요` });
@@ -134,7 +136,7 @@ export class Room {
           const d = Math.hypot(chest[0] - p[0], chest[1] - p[1], chest[2] - p[2]);
           if (d >= NADE_RADIUS) continue;
           const lift = [p[0], p[1] + 0.15, p[2]];
-          if (blocked(lift, chest) && blocked(lift, head)) continue;
+          if (blocked(lift, chest, SOLIDS[this.mapIndex]) && blocked(lift, head, SOLIDS[this.mapIndex])) continue;
           v.hp -= Math.round(NADE_MAX_DMG * (1 - d / NADE_RADIUS));
           v.link.send({ t: 'hurt' });
           if (v.hp <= 0) this.kill(me, v, 'nade', false);
@@ -200,15 +202,25 @@ export class Room {
       setTimeout(() => {
         this.scores = { red: 0, blue: 0 };
         this.ended = false;
-        for (const p of this.players.values()) { p.k = 0; p.d = 0; this.respawn(p); }
+        this.mapIndex = 0;
+        this.broadcast({ t: 'map', i: 0 });
+        for (const p of this.players.values()) { p.k = 0; p.d = 0; p.nades.clear(); this.respawn(p); }
         this.roster();
         this.broadcast({ t: 'round', state: 'start' });
       }, 8000);
     } else {
+      // 앞선 팀이 10킬, 20킬에 도달하면 다음 맵으로
+      const next = Math.min(MAPS.length - 1, Math.floor(Math.max(this.scores.red, this.scores.blue) / KILLS_PER_MAP));
+      if (next !== this.mapIndex) { this.setMap(next); return; }
       setTimeout(() => {
         if (this.players.get(v.id) === v && !v.alive && !this.ended) this.respawn(v);
       }, RESPAWN_MS);
     }
+  }
+  setMap(i) {
+    this.mapIndex = i;
+    this.broadcast({ t: 'map', i });
+    for (const p of this.players.values()) { p.nades.clear(); this.respawn(p); }
   }
   snapshot() {
     const p = [];

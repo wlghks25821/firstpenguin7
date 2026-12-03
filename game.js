@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
-import { BOXES, RAMPS, rampHeight, HALF_X, HALF_Z } from './map.js?v=7';
-import { Room } from './room.js?v=7';
+import { MAPS, isSolid, rampHeightIn, HALF_X, HALF_Z } from './map.js?v=8';
+import { Room } from './room.js?v=8';
 window.__fp7Loaded = true;
 
 // 사지방처럼 저장소가 막힌 브라우저에서도 멈추지 않게
@@ -42,7 +42,8 @@ const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
-scene.add(new THREE.HemisphereLight(0xe6efff, 0x6a5f4c, 1.6));
+const hemi = new THREE.HemisphereLight(0xe6efff, 0x6a5f4c, 1.6);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.0);
 sun.position.set(30, 60, 20);
 scene.add(sun);
@@ -100,13 +101,50 @@ const TEX = {
     }
     speckle(g, s, 0.12);
   }),
+  plank: canvasTex((g, s) => {
+    g.fillStyle = '#d8ccb8'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(0,0,0,${0.05 + (i % 3) * 0.04})`; g.fillRect(0, i * s / 6, s, s / 6); g.fillStyle = 'rgba(40,20,0,.35)'; g.fillRect(0, i * s / 6, s, 1); }
+    speckle(g, s, 0.08);
+  }),
+  rock: canvasTex((g, s) => {
+    g.fillStyle = '#d0d0d0'; g.fillRect(0, 0, s, s); speckle(g, s, 0.25, s * s);
+    g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1;
+    for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(Math.random() * s, Math.random() * s); g.lineTo(Math.random() * s, Math.random() * s); g.stroke(); }
+  }),
+  bark: canvasTex((g, s) => {
+    g.fillStyle = '#c8b8a0'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 10; i++) { g.fillStyle = 'rgba(40,20,0,.3)'; g.fillRect(Math.random() * s, 0, 2, s); }
+    speckle(g, s, 0.15);
+  }),
+  leaf: canvasTex((g, s) => {
+    g.fillStyle = '#c8d8c0'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 300; i++) { g.fillStyle = Math.random() > 0.5 ? 'rgba(0,40,0,.25)' : 'rgba(255,255,200,.15)'; g.beginPath(); g.arc(Math.random() * s, Math.random() * s, 2 + Math.random() * 3, 0, 7); g.fill(); }
+  }),
+  building: canvasTex((g, s) => {
+    g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, s, s); speckle(g, s, 0.08);
+    g.fillStyle = '#3a4654'; g.fillRect(s * 0.2, s * 0.25, s * 0.6, s * 0.45);
+    g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(s * 0.2, s * 0.25, s * 0.25, s * 0.45);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, s - 3, s, 3);
+  }),
+  car: canvasTex((g, s) => { g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, s, s); g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(0, s * 0.45, s, 2); speckle(g, s, 0.05); }),
 };
-const TILE = { concrete: 2, metal: 2.6, wood: 1.2, sand: 1 };
-const groundTex = canvasTex((g, s) => {
-  g.fillStyle = '#7a7a72'; g.fillRect(0, 0, s, s); speckle(g, s, 0.15, s * s / 2);
-  g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, 0, s, 1); g.fillRect(0, 0, 1, s);
-}, 128);
-groundTex.repeat.set(HALF_X / 2, HALF_Z / 2);
+const TILE = { concrete: 2, metal: 2.6, wood: 1.2, sand: 1, plank: 2, rock: 1.5, building: 3, car: 4 };
+const GROUND_TEX = {
+  harbor: canvasTex((g, s) => {
+    g.fillStyle = '#7a7a72'; g.fillRect(0, 0, s, s); speckle(g, s, 0.15, s * s / 2);
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, 0, s, 1); g.fillRect(0, 0, 1, s);
+  }, 128),
+  grass: canvasTex((g, s) => {
+    g.fillStyle = '#5d7d3a'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 2500; i++) { g.fillStyle = Math.random() > 0.5 ? 'rgba(30,50,10,.35)' : 'rgba(160,190,90,.25)'; g.fillRect(Math.random() * s, Math.random() * s, 1, 3); }
+    for (let i = 0; i < 8; i++) { g.fillStyle = 'rgba(110,85,50,.35)'; g.beginPath(); g.arc(Math.random() * s, Math.random() * s, 6 + Math.random() * 8, 0, 7); g.fill(); }
+  }, 128),
+  asphalt: canvasTex((g, s) => {
+    g.fillStyle = '#4a4b4d'; g.fillRect(0, 0, s, s); speckle(g, s, 0.18, s * s / 2);
+    g.fillStyle = 'rgba(230,230,230,.75)'; g.fillRect(0, s / 2 - 1, s * 0.4, 3);
+  }, 128),
+};
+for (const t of Object.values(GROUND_TEX)) t.repeat.set(HALF_X / 3, HALF_Z / 3);
 
 const matCache = {};
 function mat(kind, color) {
@@ -124,44 +162,98 @@ function boxGeo(w, h, d, tile) {
   return g;
 }
 
-// ================= 맵 =================
+// ================= 맵 (3종, 경기 중 바뀜) =================
 const solids = [];
 const aabbs = [];
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2), new THREE.MeshLambertMaterial({ map: groundTex }));
+let curRamps = [];
+let mapIndex = 0;
+const rampHeight = (x, z) => rampHeightIn(curRamps, x, z);
+const groundMat = new THREE.MeshLambertMaterial({ map: GROUND_TEX.harbor });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2), groundMat);
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
-solids.push(ground);
 // 스폰 구역 표시
 for (const [x, c] of [[-50, 0xb83a32], [50, 0x3463b8]]) {
   const z = new THREE.Mesh(new THREE.PlaneGeometry(8, 48), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.18 }));
   z.rotation.x = -Math.PI / 2; z.position.set(x, 0.02, 0); scene.add(z);
 }
-for (const [x, y, z, w, h, d, kind, color] of BOXES) {
-  const m = kind === 'barrel'
-    ? new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, h, 12), mat('metal', color))
-    : new THREE.Mesh(boxGeo(w, h, d, TILE[kind]), mat(kind, color));
-  m.position.set(x, y + h / 2, z);
-  scene.add(m);
-  solids.push(m);
-  aabbs.push({ minX: x - w / 2, maxX: x + w / 2, minY: y, maxY: y + h, minZ: z - d / 2, maxZ: z + d / 2 });
-}
-
-// 경사로: 상자 모양에서 윗면 높이만 기울여서 만듦
+const mapGroup = new THREE.Group();
+scene.add(mapGroup);
 const rampMat = new THREE.MeshLambertMaterial({ map: TEX.concrete, color: 0xa39d90 });
-for (const r of RAMPS) {
-  const w = r.x1 - r.x0, d = r.z1 - r.z0;
-  const g = boxGeo(w, 1, d, 2);
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    if (pos.getY(i) < 0) { pos.setY(i, 0); continue; }
-    const t = r.axis === 'x' ? (pos.getX(i) + w / 2) / w : (pos.getZ(i) + d / 2) / d;
-    pos.setY(i, Math.max(0.02, r.h0 + (r.h1 - r.h0) * t));
+const grassRampMat = new THREE.MeshLambertMaterial({ map: GROUND_TEX.grass, color: 0xffffff });
+
+function loadMap(i) {
+  mapIndex = i;
+  const M = MAPS[i];
+  // 이전 맵 지우기
+  mapGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  mapGroup.clear();
+  solids.length = 0; aabbs.length = 0;
+  solids.push(ground);
+  curRamps = M.ramps;
+  $('mapTxt').textContent = M.name;
+  scene.background = new THREE.Color(M.sky);
+  scene.fog = new THREE.Fog(M.sky, M.fog[0], M.fog[1]);
+  hemi.color.setHex(M.hemi[0]); hemi.groundColor.setHex(M.hemi[1]);
+  groundMat.map = GROUND_TEX[M.ground]; groundMat.needsUpdate = true;
+  for (const h of holes) scene.remove(h);
+  holes.length = 0;
+  for (const [, n] of nades) scene.remove(n.mesh);
+  nades.clear();
+
+  for (const [x, y, z, w, h, d, kind, color] of M.boxes) {
+    let m;
+    if (kind === 'barrel') {
+      m = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, h, 12), mat('metal', color));
+      m.position.set(x, y + h / 2, z);
+    } else if (kind === 'log') {
+      m = new THREE.Mesh(new THREE.CylinderGeometry(h / 2, h / 2, Math.max(w, d), 10), mat('bark', color));
+      m.rotation[w > d ? 'z' : 'x'] = Math.PI / 2;
+      m.position.set(x, y + h / 2, z);
+    } else if (kind === 'tree') {
+      m = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.35, w * 0.5, h * 0.55, 8), mat('bark', 0x7a5a3a));
+      m.position.set(x, y + h * 0.275, z);
+      // 잎 (보기용, 충돌 없음)
+      const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.2, h * 0.6, 8), mat('leaf', color));
+      leaves.position.set(x, y + h * 0.62, z);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(1.5, h * 0.4, 8), mat('leaf', color));
+      top.position.set(x, y + h * 0.88, z);
+      mapGroup.add(leaves, top);
+    } else if (kind === 'bush') {
+      // 덤불: 숨을 수 있지만 총알과 이동은 통과
+      const g = new THREE.Group();
+      for (const [ox, oz, r] of [[0, 0, 0.9], [0.5, 0.3, 0.7], [-0.45, -0.25, 0.7], [0.1, -0.5, 0.6]]) {
+        const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat('leaf', color));
+        b.position.set(x + ox, y + r * 0.8, z + oz);
+        g.add(b);
+      }
+      mapGroup.add(g);
+      continue;
+    } else {
+      m = new THREE.Mesh(boxGeo(w, h, d, TILE[kind] || 2), mat(kind, color));
+      m.position.set(x, y + h / 2, z);
+    }
+    mapGroup.add(m);
+    if (!isSolid(kind)) continue;
+    solids.push(m);
+    aabbs.push({ minX: x - w / 2, maxX: x + w / 2, minY: y, maxY: y + h, minZ: z - d / 2, maxZ: z + d / 2 });
   }
-  g.computeVertexNormals();
-  const m = new THREE.Mesh(g, rampMat);
-  m.position.set((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2);
-  scene.add(m);
-  solids.push(m);
+  // 경사로: 상자 모양에서 윗면 높이만 기울여서 만듦
+  for (const r of curRamps) {
+    const w = r.x1 - r.x0, d = r.z1 - r.z0;
+    const g = boxGeo(w, 1, d, 2);
+    const pos = g.attributes.position;
+    for (let k = 0; k < pos.count; k++) {
+      if (pos.getY(k) < 0) { pos.setY(k, 0); continue; }
+      const t = r.axis === 'x' ? (pos.getX(k) + w / 2) / w : (pos.getZ(k) + d / 2) / d;
+      pos.setY(k, Math.max(0.02, r.h0 + (r.h1 - r.h0) * t));
+    }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, M.ground === 'grass' ? grassRampMat : rampMat);
+    m.position.set((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2);
+    mapGroup.add(m);
+    solids.push(m);
+  }
 }
 
 // ================= 1인칭 총 모델 =================
@@ -528,6 +620,7 @@ function handle(m) {
       break;
     case 'welcome':
       myId = m.id; myTeam = m.team; roomCode = m.code; winScore = m.win || 30; inGame = true;
+      if ((m.map || 0) !== mapIndex) loadMap(m.map || 0);
       $('menu').style.display = 'none';
       $('hud').style.display = 'block';
       $('codeTxt').textContent = roomCode;
@@ -588,6 +681,13 @@ function handle(m) {
       sfxShot(0.9 / (1 + d * 0.06), WEAP[m.w] ? WEAP[m.w].pitch : 1, d > 0.1 ? rel.dot(right) / d : 0);
       const av = avatars.get(m.id);
       if (av) { flashLight.position.copy(o); flashLight.intensity = 6; }
+      break;
+    }
+    case 'map': {
+      loadMap(m.i);
+      const b = $('banner');
+      b.innerHTML = `맵 변경: ${MAPS[m.i].name}<small>${m.i === 1 ? '10킬 달성! ' : m.i === 2 ? '20킬 달성! ' : ''}새 전장으로 이동합니다</small>`;
+      if (!roundOver) { b.style.display = 'block'; setTimeout(() => { if (!roundOver) b.style.display = 'none'; }, 2500); }
       break;
     }
     case 'nade':
@@ -941,6 +1041,7 @@ function updateAvatars(dt) {
 }
 
 // ================= 메인 루프 =================
+loadMap(0);
 const clock = new THREE.Clock();
 let sendT = 0;
 function loop() {
