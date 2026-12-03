@@ -377,36 +377,52 @@ function lostConnection(msg) {
   location.href = location.pathname;
 }
 
+function setNetStatus(text) {
+  const el = $('netTxt');
+  if (el) el.textContent = text ? ' · ' + text : '';
+}
+
 function createRoom(name, tries = 0) {
   if (typeof Peer === 'undefined') return failConnect('네트워크 모듈을 불러오지 못했어요. 새로고침 해보세요.');
   connecting = true;
   $('err').textContent = '방 만드는 중...';
   const code = genCode();
-  peer = new Peer(PEER_PREFIX + code, PEER_OPTS);
-  peer.on('open', () => {
-    const room = new Room(code);
+  const myPeer = new Peer(PEER_PREFIX + code, PEER_OPTS);
+  peer = myPeer;
+  let room = null;
+  const tryReconnect = () => {
+    if (room && !myPeer.destroyed && myPeer.disconnected) { setNetStatus('초대 서버 재연결 중...'); try { myPeer.reconnect(); } catch {} }
+  };
+  myPeer.on('open', () => {
+    setNetStatus('');
+    if (room) return; // 재연결된 경우: 방은 그대로 유지
+    room = new Room(code);
     // 방장 자신은 네트워크 없이 바로 연결 (비동기로 처리해서 순서 꼬임 방지)
     const local = room.join({ send: (o) => queueMicrotask(() => handle(o)) }, name);
     sendFn = (o) => room.message(local, o);
     connecting = false;
     $('err').textContent = '';
-    peer.on('connection', (conn) => {
-      let player = null;
-      conn.on('data', (m) => {
-        if (!player) {
-          if (m && m.t === 'join') player = room.join({ send: (o) => { if (conn.open) conn.send(o); } }, m.name);
-          return;
-        }
-        room.message(player, m);
-      });
-      conn.on('close', () => room.leave(player));
-      conn.on('error', () => room.leave(player));
-    });
+    // 중개 서버와의 연결이 끊기면 새 참가자가 방을 못 찾으므로 계속 감시하며 재연결
+    setInterval(tryReconnect, 3000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) tryReconnect(); });
   });
-  peer.on('disconnected', () => { if (peer && !peer.destroyed) peer.reconnect(); });
-  peer.on('error', (err) => {
-    if (err.type === 'unavailable-id' && tries < 3) { peer.destroy(); return createRoom(name, tries + 1); }
-    if (inGame) { console.warn(err); return; }
+  myPeer.on('connection', (conn) => {
+    if (!room) { conn.close(); return; }
+    let player = null;
+    conn.on('data', (m) => {
+      if (!player) {
+        if (m && m.t === 'join') player = room.join({ send: (o) => { if (conn.open) conn.send(o); } }, m.name);
+        return;
+      }
+      room.message(player, m);
+    });
+    conn.on('close', () => room.leave(player));
+    conn.on('error', () => room.leave(player));
+  });
+  myPeer.on('disconnected', () => { if (room) setTimeout(tryReconnect, 500); });
+  myPeer.on('error', (err) => {
+    if (room) { console.warn('peer error', err.type); return; } // 게임 중 오류는 감시 타이머가 복구
+    if (err.type === 'unavailable-id' && tries < 3) { myPeer.destroy(); return createRoom(name, tries + 1); }
     failConnect('연결 실패: ' + (err.type === 'network' || err.type === 'server-error' ? '중계 서버에 접속할 수 없어요. 인터넷을 확인하세요.' : err.message));
   });
 }
@@ -415,23 +431,35 @@ function joinRoom(name, code) {
   if (typeof Peer === 'undefined') return failConnect('네트워크 모듈을 불러오지 못했어요. 새로고침 해보세요.');
   connecting = true;
   $('err').textContent = '방에 접속 중...';
-  peer = new Peer(PEER_OPTS);
+  const myPeer = new Peer(PEER_OPTS);
+  peer = myPeer;
+  let attempt = 0, joined = false;
+  const MAX_TRIES = 6;
   const timeout = setTimeout(() => {
-    if (!inGame) failConnect('접속 시간 초과. 초대코드를 확인하거나, 이 네트워크가 P2P 연결을 막고 있을 수 있어요.');
-  }, 15000);
-  peer.on('open', () => {
-    hostConn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
-    hostConn.on('open', () => {
-      sendFn = (o) => { if (hostConn.open) hostConn.send(o); };
-      hostConn.send({ t: 'join', name });
+    if (!joined) failConnect('접속 시간 초과. 초대코드를 확인하거나, 이 네트워크가 P2P 연결을 막고 있을 수 있어요.');
+  }, 30000);
+  const dial = () => {
+    attempt++;
+    const conn = myPeer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
+    conn.on('open', () => {
+      hostConn = conn;
+      sendFn = (o) => { if (conn.open) conn.send(o); };
+      conn.send({ t: 'join', name });
     });
-    hostConn.on('data', (m) => { if (m && m.t === 'welcome') clearTimeout(timeout); handle(m); });
-    hostConn.on('close', () => lostConnection('방장과 연결이 끊겼어요. (방장이 나갔거나 인터넷이 끊김)'));
-  });
-  peer.on('error', (err) => {
+    conn.on('data', (m) => { if (m && m.t === 'welcome') { joined = true; clearTimeout(timeout); } handle(m); });
+    conn.on('close', () => { if (joined) lostConnection('방장과 연결이 끊겼어요. (방장이 나갔거나 인터넷이 끊김)'); });
+  };
+  myPeer.on('open', dial);
+  myPeer.on('error', (err) => {
+    if (joined) { console.warn('peer error', err.type); return; }
+    // 방장이 잠깐 중개 서버와 끊겼을 수 있으니 몇 번 더 찾아봄
+    if (err.type === 'peer-unavailable' && attempt < MAX_TRIES) {
+      $('err').textContent = `방장을 찾는 중... (${attempt}/${MAX_TRIES})`;
+      setTimeout(dial, 2500);
+      return;
+    }
     clearTimeout(timeout);
-    if (inGame) { console.warn(err); return; }
-    if (err.type === 'peer-unavailable') failConnect('방을 찾을 수 없어요. 초대코드를 확인하세요.');
+    if (err.type === 'peer-unavailable') failConnect('방을 찾을 수 없어요. 초대코드를 확인하거나, 방장에게 게임 창을 다시 띄워 달라고 하세요.');
     else failConnect('연결 실패: ' + err.message);
   });
 }
