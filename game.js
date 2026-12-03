@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
-import { MAPS, isSolid, rampHeightIn, HALF_X, HALF_Z } from './map.js?v=8';
-import { Room } from './room.js?v=8';
+import { MAPS, isSolid, rampHeightIn, HALF_X, HALF_Z } from './map.js?v=9';
+import { Room } from './room.js?v=9';
 window.__fp7Loaded = true;
 
 // 사지방처럼 저장소가 막힌 브라우저에서도 멈추지 않게
@@ -190,6 +190,7 @@ function loadMap(i) {
   mapGroup.clear();
   solids.length = 0; aabbs.length = 0;
   solids.push(ground);
+  ground.userData.kind = 'ground';
   curRamps = M.ramps;
   $('mapTxt').textContent = M.name;
   scene.background = new THREE.Color(M.sky);
@@ -235,8 +236,9 @@ function loadMap(i) {
     }
     mapGroup.add(m);
     if (!isSolid(kind)) continue;
+    m.userData.kind = kind;
     solids.push(m);
-    aabbs.push({ minX: x - w / 2, maxX: x + w / 2, minY: y, maxY: y + h, minZ: z - d / 2, maxZ: z + d / 2 });
+    aabbs.push({ minX: x - w / 2, maxX: x + w / 2, minY: y, maxY: y + h, minZ: z - d / 2, maxZ: z + d / 2, kind });
   }
   // 경사로: 상자 모양에서 윗면 높이만 기울여서 만듦
   for (const r of curRamps) {
@@ -251,9 +253,11 @@ function loadMap(i) {
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, M.ground === 'grass' ? grassRampMat : rampMat);
     m.position.set((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2);
+    m.userData.kind = M.ground === 'grass' ? 'ground' : 'concrete';
     mapGroup.add(m);
     solids.push(m);
   }
+  startAmbient(i);
 }
 
 // ================= 1인칭 총 모델 =================
@@ -437,43 +441,243 @@ function addChat(html, cls) {
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// ================= 사운드 (코드로 합성) =================
-let actx = null, noiseBuf = null;
+// ================= 사운드 (전부 코드로 합성, 파일 없음) =================
+let actx = null, noiseBuf = null, master = null, sfxBus = null, ambBus = null, reverbIn = null;
+let volume = parseFloat(store.get('fp7_vol') || '0.8');
 function audio() {
   try { return audioInit(); } catch (e) { console.warn('audio off', e); actx = null; return null; }
 }
 function audioInit() {
   if (!actx) {
-    actx = new (window.AudioContext || window.webkitAudioContext)();
-    noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate);
+    const a = actx = new (window.AudioContext || window.webkitAudioContext)();
+    noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    master = a.createGain(); master.gain.value = volume; master.connect(a.destination);
+    sfxBus = a.createGain(); sfxBus.connect(master);
+    ambBus = a.createGain(); ambBus.gain.value = 0.55; ambBus.connect(master);
+    // 간단한 울림(리버브): 짧게 사라지는 잡음으로 만든 공간감
+    try {
+      const len = a.sampleRate * 1.3, ir = a.createBuffer(2, len, a.sampleRate);
+      for (let c = 0; c < 2; c++) { const ch = ir.getChannelData(c); for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+      const conv = a.createConvolver(); conv.buffer = ir;
+      const wet = a.createGain(); wet.gain.value = 0.3;
+      conv.connect(wet).connect(master);
+      reverbIn = conv;
+    } catch { reverbIn = null; }
+    startAmbient(mapIndex);
   }
   if (actx.state === 'suspended') actx.resume();
   return actx;
 }
-function sfxShot(vol = 1, pitch = 1, pan = 0) {
+// 출력 노드: 좌우(pan) + 울림(wet) + 거리감(lowpass)
+function outNode(pan = 0, wet = 0.1, lp = 20000) {
+  const a = actx;
+  const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp;
+  let last = f;
+  if (a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); f.connect(p); last = p; }
+  last.connect(sfxBus);
+  if (reverbIn && wet > 0) { const w = a.createGain(); w.gain.value = wet; last.connect(w).connect(reverbIn); }
+  return f;
+}
+// 위치 → 볼륨/좌우/먹먹함
+function spatial(pos) {
+  const rel = new THREE.Vector3().subVectors(pos, camera.position);
+  const d = rel.length();
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  return { d, vol: 1 / (1 + d * 0.07), pan: d > 0.1 ? rel.dot(right) / d : 0, lp: clamp(18000 / (1 + d * 0.12), 700, 18000) };
+}
+function noiseHit({ vol = 0.3, dur = 0.1, type = 'bandpass', f0 = 1000, f1 = f0, q = 1, rate = 1, delay = 0, out }) {
+  const a = actx, t = a.currentTime + delay;
+  const src = a.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = rate;
+  const f = a.createBiquadFilter(); f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(out || sfxBus);
+  src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.02);
+}
+function tone({ vol = 0.2, dur = 0.1, f0 = 440, f1 = f0, type = 'sine', delay = 0, out }) {
+  const a = actx, t = a.currentTime + delay;
+  const o = a.createOscillator(); o.type = type;
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(out || sfxBus); o.start(t); o.stop(t + dur + 0.02);
+}
+
+function sfxShot(vol = 1, pitch = 1, pan = 0, dist = 0) {
   if (!actx) return;
-  const a = actx, t = a.currentTime;
-  const out = a.createStereoPanner ? a.createStereoPanner() : a.createGain();
-  if (out.pan) out.pan.value = clamp(pan, -1, 1);
-  out.connect(a.destination);
-  const src = a.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = pitch;
-  const f = a.createBiquadFilter(); f.type = 'lowpass';
-  f.frequency.setValueAtTime(5000 * pitch, t); f.frequency.exponentialRampToValueAtTime(250, t + 0.16);
-  const g = a.createGain(); g.gain.setValueAtTime(0.45 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-  src.connect(f).connect(g).connect(out); src.start(t); src.stop(t + 0.22);
-  const o = a.createOscillator(); o.type = 'sine';
-  o.frequency.setValueAtTime(140 * pitch, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-  const g2 = a.createGain(); g2.gain.setValueAtTime(0.5 * vol, t); g2.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-  o.connect(g2).connect(out); o.start(t); o.stop(t + 0.15);
+  const lp = clamp(16000 / (1 + dist * 0.1), 900, 16000);
+  const out = outNode(pan, 0.15 + Math.min(0.5, dist * 0.012), lp);
+  noiseHit({ vol: 0.5 * vol, dur: 0.22, type: 'lowpass', f0: 6000 * pitch, f1: 250, rate: pitch, out });
+  tone({ vol: 0.55 * vol, dur: 0.15, f0: 150 * pitch, f1: 40, out });
+  if (dist > 25) noiseHit({ vol: 0.12 * vol, dur: 0.5, type: 'lowpass', f0: 900, f1: 120, delay: 0.12, out }); // 멀리서 울리는 메아리
 }
 function beep(freq, dur, vol = 0.2, type = 'square', delay = 0) {
   if (!actx) return;
-  const a = actx, t = a.currentTime + delay;
-  const o = a.createOscillator(); o.type = type; o.frequency.value = freq;
-  const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.01);
+  tone({ vol, dur, f0: freq, type, delay });
+}
+
+// 바닥 재질
+const SURF = { concrete: 'hard', building: 'hard', rock: 'hard', jersey: 'hard', metal: 'metal', car: 'metal', barrel: 'metal', wood: 'wood', plank: 'wood', log: 'wood', tree: 'wood', sand: 'soft' };
+function surfaceAt(x, y, z) {
+  if (y > 0.05) {
+    for (const b of aabbs) if (Math.abs(b.maxY - y) < 0.06 && x > b.minX - R && x < b.maxX + R && z > b.minZ - R && z < b.maxZ + R) return SURF[b.kind] || 'hard';
+  }
+  return MAPS[mapIndex].ground === 'grass' ? 'grass' : 'hard';
+}
+function footstep(surf, vol, pan = 0, lp = 20000) {
+  if (!actx || vol < 0.01) return;
+  const out = outNode(pan, 0.05, lp);
+  const r = 0.85 + Math.random() * 0.3;
+  if (surf === 'grass') {
+    noiseHit({ vol: 0.35 * vol, dur: 0.12, type: 'highpass', f0: 2500 * r, f1: 1500, out });
+    noiseHit({ vol: 0.2 * vol, dur: 0.08, type: 'bandpass', f0: 900 * r, q: 0.7, delay: 0.03, out });
+  } else if (surf === 'soft') {
+    noiseHit({ vol: 0.35 * vol, dur: 0.14, type: 'lowpass', f0: 900 * r, f1: 300, out });
+  } else if (surf === 'wood') {
+    noiseHit({ vol: 0.3 * vol, dur: 0.07, type: 'bandpass', f0: 700 * r, q: 2, out });
+    tone({ vol: 0.25 * vol, dur: 0.1, f0: 190 * r, f1: 120, type: 'triangle', out });
+  } else if (surf === 'metal') {
+    noiseHit({ vol: 0.25 * vol, dur: 0.06, type: 'bandpass', f0: 2500 * r, q: 3, out });
+    tone({ vol: 0.12 * vol, dur: 0.3, f0: 820 * r, f1: 780, type: 'triangle', out });
+    tone({ vol: 0.06 * vol, dur: 0.25, f0: 1370 * r, f1: 1300, out });
+  } else {
+    noiseHit({ vol: 0.4 * vol, dur: 0.05, type: 'bandpass', f0: 1700 * r, q: 1.2, out });
+    tone({ vol: 0.3 * vol, dur: 0.06, f0: 110 * r, f1: 60, out });
+  }
+}
+function sfxLand(surf, strength) {
+  footstep(surf, Math.min(1.2, strength));
+  if (actx) tone({ vol: 0.3 * Math.min(1, strength), dur: 0.12, f0: 90, f1: 45 });
+}
+function sfxImpact(kind, pos) {
+  if (!actx) return;
+  const sp = spatial(pos);
+  if (sp.d > 40) return;
+  const out = outNode(sp.pan, 0.1, sp.lp), v = sp.vol;
+  const surf = kind === 'ground' ? (MAPS[mapIndex].ground === 'grass' ? 'grass' : 'hard') : SURF[kind] || 'hard';
+  if (surf === 'metal') {
+    tone({ vol: 0.18 * v, dur: 0.25, f0: 2600 + Math.random() * 800, f1: 900, out }); // 도탄음
+    noiseHit({ vol: 0.2 * v, dur: 0.05, type: 'highpass', f0: 3000, out });
+  } else if (surf === 'wood') {
+    noiseHit({ vol: 0.35 * v, dur: 0.08, type: 'bandpass', f0: 600, q: 1.5, out });
+  } else if (surf === 'grass' || surf === 'soft') {
+    noiseHit({ vol: 0.3 * v, dur: 0.1, type: 'lowpass', f0: 1200, f1: 300, out });
+  } else {
+    noiseHit({ vol: 0.35 * v, dur: 0.06, type: 'bandpass', f0: 2200, q: 1, out });
+    if (Math.random() < 0.25) tone({ vol: 0.08 * v, dur: 0.3, f0: 3200, f1: 1200, out });
+  }
+}
+function sfxShell() {
+  if (!actx) return;
+  const grass = surfaceAt(me.pos.x, me.pos.y, me.pos.z) === 'grass';
+  const n = grass ? 1 : 2 + (Math.random() * 2 | 0);
+  for (let i = 0; i < n; i++) tone({ vol: grass ? 0.02 : 0.05, dur: 0.06, f0: 3500 + Math.random() * 1500, type: 'triangle', delay: 0.35 + i * 0.07 + Math.random() * 0.03 });
+}
+function sfxReload(time) {
+  if (!actx) return;
+  noiseHit({ vol: 0.25, dur: 0.06, type: 'bandpass', f0: 1500, q: 3 });                       // 탄창 빼기
+  tone({ vol: 0.1, dur: 0.05, f0: 900, type: 'square', delay: 0.02 });
+  noiseHit({ vol: 0.3, dur: 0.07, type: 'bandpass', f0: 900, q: 2, delay: time * 0.55 });      // 탄창 넣기
+  tone({ vol: 0.15, dur: 0.06, f0: 300, type: 'square', delay: time * 0.55 });
+  noiseHit({ vol: 0.25, dur: 0.12, type: 'bandpass', f0: 2500, f1: 1200, q: 2, delay: time * 0.85 }); // 노리쇠 당기기
+  tone({ vol: 0.12, dur: 0.04, f0: 1200, type: 'square', delay: time * 0.92 });
+}
+
+// ---------- 맵별 주변 소리 ----------
+let ambNodes = [], ambToken = 0;
+function ambLoop(type, freq, q, vol, lfoRate = 0, lfoDepth = 0, freqLfo = 0) {
+  const a = actx;
+  const src = a.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = a.createGain(); g.gain.value = vol;
+  src.connect(f).connect(g).connect(ambBus);
+  src.start();
+  ambNodes.push(src);
+  if (lfoRate) {
+    const l = a.createOscillator(); l.frequency.value = lfoRate;
+    const lg = a.createGain(); lg.gain.value = lfoDepth;
+    l.connect(lg).connect(g.gain); l.start(); ambNodes.push(l);
+  }
+  if (freqLfo) {
+    const l = a.createOscillator(); l.frequency.value = freqLfo;
+    const lg = a.createGain(); lg.gain.value = freq * 0.5;
+    l.connect(lg).connect(f.frequency); l.start(); ambNodes.push(l);
+  }
+}
+function ambEvery(token, min, max, fn) {
+  setTimeout(() => {
+    if (token !== ambToken || !actx) return;
+    if (inGame || document.visibilityState === 'visible') try { fn(); } catch {}
+    ambEvery(token, min, max, fn);
+  }, (min + Math.random() * (max - min)) * 1000);
+}
+const ambOut = (pan, lp = 20000) => {
+  const a = actx;
+  const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp;
+  let last = f;
+  if (a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = pan; f.connect(p); last = p; }
+  last.connect(ambBus);
+  return f;
+};
+function startAmbient(i) {
+  if (!actx) return;
+  for (const n of ambNodes) { try { n.stop(); } catch {} }
+  ambNodes = [];
+  const token = ++ambToken;
+  const rp = () => Math.random() * 1.6 - 0.8;
+  if (i === 0) {
+    // 항구: 파도 + 갈매기 + 뱃고동
+    ambLoop('lowpass', 450, 0.5, 0.18, 0.09, 0.12);
+    ambLoop('bandpass', 1200, 0.4, 0.03, 0.13, 0.02);
+    ambEvery(token, 4, 10, () => {
+      const out = ambOut(rp()), n = 2 + (Math.random() * 3 | 0);
+      for (let k = 0; k < n; k++) tone({ vol: 0.05, dur: 0.22, f0: 1900 + Math.random() * 300, f1: 1150, type: 'sawtooth', delay: k * 0.28, out: ambOut(rp(), 3000) });
+    });
+    ambEvery(token, 25, 50, () => {
+      const out = ambOut(rp(), 400);
+      tone({ vol: 0.12, dur: 2.2, f0: 110, f1: 108, type: 'sawtooth', out });
+      tone({ vol: 0.08, dur: 2.2, f0: 138, f1: 136, type: 'sawtooth', out });
+    });
+  } else if (i === 1) {
+    // 숲: 바람 + 나뭇잎 + 새소리
+    ambLoop('bandpass', 500, 0.6, 0.12, 0.07, 0.08, 0.05);
+    ambLoop('highpass', 4000, 0.5, 0.025, 0.11, 0.02);
+    ambEvery(token, 1.5, 5, () => {
+      const out = ambOut(rp()), base = 2800 + Math.random() * 2000, n = 2 + (Math.random() * 5 | 0);
+      for (let k = 0; k < n; k++) tone({ vol: 0.04, dur: 0.08, f0: base * (1 + Math.random() * 0.3), f1: base * 0.8, delay: k * 0.11, out });
+    });
+    ambEvery(token, 10, 25, () => { // 뻐꾸기 같은 두 음
+      const out = ambOut(rp(), 2500);
+      tone({ vol: 0.05, dur: 0.3, f0: 760, f1: 740, out }); tone({ vol: 0.05, dur: 0.4, f0: 620, f1: 600, delay: 0.35, out });
+    });
+  } else {
+    // 도시: 차 소리 웅웅 + 지나가는 차 + 경적 + 사이렌
+    ambLoop('lowpass', 180, 0.7, 0.2, 0.05, 0.05);
+    ambLoop('bandpass', 700, 0.5, 0.025);
+    ambEvery(token, 5, 12, () => {
+      const a = actx, t = a.currentTime, dur = 3 + Math.random() * 2;
+      const src = a.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.8;
+      f.frequency.setValueAtTime(300, t); f.frequency.linearRampToValueAtTime(700, t + dur / 2); f.frequency.linearRampToValueAtTime(250, t + dur);
+      const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + dur / 2); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      let last = g;
+      if (a.createStereoPanner) { const p = a.createStereoPanner(); const dir = Math.random() > 0.5 ? 1 : -1; p.pan.setValueAtTime(-dir * 0.9, t); p.pan.linearRampToValueAtTime(dir * 0.9, t + dur); g.connect(p); last = p; }
+      src.connect(f).connect(g); last.connect(ambBus); src.start(t); src.stop(t + dur);
+    });
+    ambEvery(token, 12, 30, () => {
+      const out = ambOut(rp(), 2000);
+      tone({ vol: 0.05, dur: 0.35, f0: 420, type: 'square', out }); tone({ vol: 0.04, dur: 0.35, f0: 530, type: 'square', out });
+      if (Math.random() > 0.5) { tone({ vol: 0.05, dur: 0.25, f0: 420, type: 'square', delay: 0.5, out }); tone({ vol: 0.04, dur: 0.25, f0: 530, type: 'square', delay: 0.5, out }); }
+    });
+    ambEvery(token, 40, 90, () => {
+      const a = actx, t = a.currentTime, out = ambOut(rp(), 1800);
+      const o = a.createOscillator(); o.type = 'sine';
+      for (let k = 0; k < 6; k++) { o.frequency.setValueAtTime(700, t + k); o.frequency.linearRampToValueAtTime(1050, t + k + 0.5); o.frequency.linearRampToValueAtTime(700, t + k + 1); }
+      const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 2); g.gain.exponentialRampToValueAtTime(0.0001, t + 6);
+      o.connect(g).connect(out); o.start(t); o.stop(t + 6);
+    });
+  }
 }
 
 // ================= 이펙트 =================
@@ -678,7 +882,8 @@ function handle(m) {
       const rel = o.clone().sub(camera.position);
       const d = rel.length();
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-      sfxShot(0.9 / (1 + d * 0.06), WEAP[m.w] ? WEAP[m.w].pitch : 1, d > 0.1 ? rel.dot(right) / d : 0);
+      sfxShot(0.9 / (1 + d * 0.06), WEAP[m.w] ? WEAP[m.w].pitch : 1, d > 0.1 ? rel.dot(right) / d : 0, d);
+      if (e.distanceTo(camera.position) < 15) sfxImpact('concrete', e);
       const av = avatars.get(m.id);
       if (av) { flashLight.position.copy(o); flashLight.intensity = 6; }
       break;
@@ -773,7 +978,7 @@ function startReload() {
   const w = me.weapon, W = WEAP[w];
   if (!me.alive || me.reloading > 0 || me.ammo[w] >= W.mag || me.reserve[w] <= 0) return;
   me.reloading = W.reload;
-  beep(300, 0.05, 0.1, 'square'); beep(500, 0.05, 0.1, 'square', W.reload * 0.6);
+  sfxReload(W.reload);
 }
 function finishReload() {
   const w = me.weapon, W = WEAP[w];
@@ -799,7 +1004,7 @@ function stab() {
     const src = a.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = 1.6;
     const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(5000, t + 0.15);
     const g = a.createGain(); g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-    src.connect(f).connect(g).connect(a.destination); src.start(t); src.stop(t + 0.2);
+    src.connect(f).connect(g).connect(sfxBus); src.start(t); src.stop(t + 0.2);
   }
   if (!hit) return;
   const ud = hit.object.userData;
@@ -848,6 +1053,7 @@ function fire() {
       if (target && target.team !== myTeam) { send({ t: 'hit', id: ud.pid, part: ud.part, w }); hitMarker(ud.part === 'head'); }
     } else if (hit.face) {
       bulletHole(hit.point, hit.face.normal.clone().transformDirection(hit.object.matrixWorld));
+      sfxImpact(hit.object.userData.kind || 'ground', hit.point);
     }
   }
   tracer(muzzle, end);
@@ -855,6 +1061,7 @@ function fire() {
   flashLight.position.copy(muzzle); flashLight.intensity = 8;
   setTimeout(() => (flashMesh.visible = false), 40);
   sfxShot(1, W.pitch);
+  sfxShell();
   me.pitch = clamp(me.pitch + W.recoil * (0.8 + Math.random() * 0.4), -1.55, 1.55);
   me.yaw += (Math.random() - 0.5) * W.recoil * 0.6;
   kick = 1;
@@ -934,7 +1141,7 @@ function explosion(p, id) {
     const src = a.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = 0.5;
     const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(1500, t); f.frequency.exponentialRampToValueAtTime(80, t + 0.9);
     const g = a.createGain(); g.gain.setValueAtTime(0.9 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
-    src.connect(f).connect(g).connect(a.destination); src.start(t); src.stop(t + 1.0);
+    src.connect(f).connect(g).connect(outNode(spatial(pos).pan, 0.6)); src.start(t); src.stop(t + 1.0);
   }
   if (d < NADE_RADIUS * 2) shake = Math.max(shake, (1 - d / (NADE_RADIUS * 2)) * 0.6);
 }
@@ -976,6 +1183,7 @@ function moveAxis(axis, amt, h) {
 }
 function canStand() { return !aabbs.some((b) => overlaps(b, H)); }
 
+let stepDist = 0, fallSpeed = 0;
 function updateMe(dt) {
   if (!me.alive) return;
   if (keys.KeyC) me.crouch = true;
@@ -999,6 +1207,7 @@ function updateMe(dt) {
   moveAxis('x', me.vel.x * dt, h);
   moveAxis('z', me.vel.z * dt, h);
   const wasGround = me.onGround;
+  if (me.vel.y < fallSpeed) fallSpeed = me.vel.y;
   me.onGround = false;
   moveAxis('y', me.vel.y * dt, h);
   // 경사로/바닥 높이 처리
@@ -1009,6 +1218,16 @@ function updateMe(dt) {
   }
   me.pos.x = clamp(me.pos.x, -HALF_X + R, HALF_X - R);
   me.pos.z = clamp(me.pos.z, -HALF_Z + R, HALF_Z - R);
+  // 발소리 (앉아서 걸으면 소리 없음)
+  const surf = () => surfaceAt(me.pos.x, me.pos.y, me.pos.z);
+  if (me.onGround && !wasGround && fallSpeed < -5) sfxLand(surf(), -fallSpeed / 12);
+  fallSpeed = me.vel.y < 0 ? Math.min(fallSpeed, me.vel.y) : 0;
+  if (me.onGround) fallSpeed = 0;
+  const sp = hsp();
+  if (me.onGround && sp > 1.5 && !me.crouch) {
+    stepDist += sp * dt;
+    if (stepDist > (sprint ? 2.7 : 2.1)) { stepDist = 0; footstep(surf(), sprint ? 0.55 : 0.32); }
+  } else if (!me.onGround) stepDist = 1.5;
   me.eye += ((me.crouch ? EYE_C : EYE) - me.eye) * Math.min(1, dt * 12);
 }
 const hsp = () => Math.hypot(me.vel.x, me.vel.z);
@@ -1031,6 +1250,15 @@ function updateAvatars(dt) {
     // 걷기 애니메이션
     const moved = Math.hypot(av.root.position.x - prev.x, av.root.position.z - prev.z) / Math.max(dt, 1e-3);
     av.walk += dt * moved * 2.2;
+    // 다른 플레이어 발소리 (앉아서 걸으면 안 들림)
+    if (av.alive && !av.crouchT && moved > 1.5 && moved < 15 && Math.abs(av.ty - av.root.position.y) < 0.3) {
+      av.step = (av.step || 0) + moved * dt;
+      if (av.step > (moved > 6.5 ? 2.7 : 2.1)) {
+        av.step = 0;
+        const sp = spatial(av.root.position);
+        if (sp.d < 35) footstep(surfaceAt(av.root.position.x, av.root.position.y, av.root.position.z), (moved > 6.5 ? 0.75 : 0.45) * sp.vol, sp.pan, sp.lp);
+      }
+    }
     const swing = moved > 0.5 ? Math.sin(av.walk) * 0.6 : 0;
     av.legL.rotation.x += (swing - av.legL.rotation.x) * k;
     av.legR.rotation.x += (-swing - av.legR.rotation.x) * k;
@@ -1219,4 +1447,10 @@ $('btnCopy').onclick = async () => {
 };
 const sensIn = $('sens');
 sensIn.value = sens; $('sensTxt').textContent = sens.toFixed(1);
+const volIn = $('vol');
+volIn.value = volume; $('volTxt').textContent = Math.round(volume * 100) + '%';
+volIn.oninput = () => {
+  volume = parseFloat(volIn.value); $('volTxt').textContent = Math.round(volume * 100) + '%'; store.set('fp7_vol', volume);
+  if (master) master.gain.value = volume;
+};
 sensIn.oninput = () => { sens = parseFloat(sensIn.value); $('sensTxt').textContent = sens.toFixed(1); store.set('fp7_sens', sens); };

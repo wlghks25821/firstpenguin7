@@ -1,5 +1,5 @@
 // 방장 브라우저에서 돌아가는 게임 서버 로직 (설치 필요 없음)
-import { MAPS, isSolid } from './map.js?v=8';
+import { MAPS, isSolid } from './map.js?v=9';
 const MAX_PLAYERS = 12;
 const WIN_SCORE = 30;
 const RESPAWN_MS = 3000;

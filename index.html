@@ -109,7 +109,7 @@
     </div>
     <div class="err" id="err"></div>
     <div class="help">
-      <span style="float:right;color:#4a5560">v8</span>
+      <span style="float:right;color:#4a5560">v9</span>
       <kbd>WASD</kbd> 이동 · <kbd>Shift</kbd> 달리기 · <kbd>C</kbd> 앉기 · <kbd>Space</kbd> 점프<br>
       <kbd>좌클릭</kbd> 사격 · <kbd>우클릭</kbd> 조준 · <kbd>R</kbd> 재장전 · <kbd>G</kbd> 수류탄 · <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> 주무기/권총/칼<br>
       <kbd>Tab</kbd> 점수판 · <kbd>Enter</kbd> 채팅 · <kbd>Esc</kbd> 메뉴
@@ -157,6 +157,8 @@
       <button id="pickRifle" class="pick">AR-7 돌격소총<small>연사 · 근중거리</small></button>
       <button id="pickSniper" class="pick">SR-9 저격총<small>한 방 · 원거리 · 우클릭 스코프</small></button>
     </div>
+    <label>소리 크기 <span id="volTxt">80%</span></label>
+    <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8">
     <label>마우스 감도 <span id="sensTxt">1.0</span></label>
     <input id="sens" type="range" min="0.2" max="3" step="0.1" value="1">
     <button id="btnResume">클릭해서 전투 시작</button>
@@ -184,6 +186,6 @@
   }, 6000);
 </script>
 <script src="vendor/peerjs.min.js?v=5"></script>
-<script type="module" src="game.js?v=8"></script>
+<script type="module" src="game.js?v=9"></script>
 </body>
 </html>
