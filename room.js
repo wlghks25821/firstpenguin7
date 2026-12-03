@@ -1,4 +1,5 @@
 // 방장 브라우저에서 돌아가는 게임 서버 로직 (설치 필요 없음)
+import { BOXES } from './map.js?v=6';
 const MAX_PLAYERS = 12;
 const WIN_SCORE = 30;
 const RESPAWN_MS = 3000;
@@ -9,6 +10,26 @@ const WEAP = {
   sniper: { body: 85, head: 200, interval: 1200 },
   pistol: { body: 20, head: 60, interval: 180 },
 };
+
+const NADES_PER_LIFE = 2, NADE_RADIUS = 7, NADE_MAX_DMG = 120;
+
+// 벽 뒤에 숨으면 수류탄 피해를 안 받도록 시야 검사용 상자 목록
+const SOLID = BOXES.map(([x, y, z, w, h, d]) => [x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2]);
+function blocked(a, b) {
+  for (const box of SOLID) {
+    let t0 = 0, t1 = 1, hit = true;
+    for (let i = 0; i < 3; i++) {
+      const d = b[i] - a[i];
+      if (Math.abs(d) < 1e-9) { if (a[i] < box[i] || a[i] > box[i + 3]) { hit = false; break; } continue; }
+      let ta = (box[i] - a[i]) / d, tb = (box[i + 3] - a[i]) / d;
+      if (ta > tb) [ta, tb] = [tb, ta];
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+      if (t0 > t1) { hit = false; break; }
+    }
+    if (hit && t1 > 0.001 && t0 < 0.999) return true;
+  }
+  return false;
+}
 
 const num = (v, lo, hi) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
 const vec = (a) => (Array.isArray(a) && a.length === 3 ? a.map((v) => num(v, -500, 500)) : null);
@@ -34,7 +55,7 @@ export class Room {
     const me = {
       id: String(this.nextId++), link, name, team: this.pickTeam(), k: 0, d: 0,
       hp: 100, alive: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, c: 0,
-      lastShot: 0, pending: 0, spawnAt: 0,
+      lastShot: 0, pending: 0, spawnAt: 0, nadesLeft: NADES_PER_LIFE, nades: new Map(),
     };
     this.players.set(me.id, me);
     link.send({ t: 'welcome', id: me.id, code: this.code, team: me.team, win: WIN_SCORE });
@@ -87,6 +108,39 @@ export class Room {
         if (v.hp <= 0) this.kill(me, v, m.w, head);
         break;
       }
+      case 'nade': {
+        if (!me.alive || this.ended || me.nadesLeft <= 0) break;
+        const o = vec(m.o), v = vec(m.v), n = Math.floor(num(m.n, 0, 1e9));
+        if (!o || !v || me.nades.has(n)) break;
+        me.nadesLeft--;
+        me.nades.set(n, { t: Date.now(), o });
+        this.broadcast({ t: 'nade', id: me.id, n, o, v }, me);
+        break;
+      }
+      case 'boom': {
+        const n = Math.floor(num(m.n, 0, 1e9)), info = me.nades.get(n), p = vec(m.p);
+        if (!info || !p) break;
+        me.nades.delete(n);
+        const age = Date.now() - info.t;
+        if (age < 1800 || age > 8000) break;
+        if (Math.hypot(p[0] - info.o[0], p[1] - info.o[1], p[2] - info.o[2]) > 50) break;
+        this.broadcast({ t: 'boom', id: me.id, n, p });
+        if (this.ended) break;
+        const now = Date.now();
+        for (const v of this.players.values()) {
+          if (!v.alive || (v !== me && v.team === me.team)) continue;
+          if (now - v.spawnAt < SPAWN_PROTECT_MS) continue;
+          const chest = [v.x, v.y + 1.0, v.z], head = [v.x, v.y + 1.6, v.z];
+          const d = Math.hypot(chest[0] - p[0], chest[1] - p[1], chest[2] - p[2]);
+          if (d >= NADE_RADIUS) continue;
+          const lift = [p[0], p[1] + 0.15, p[2]];
+          if (blocked(lift, chest) && blocked(lift, head)) continue;
+          v.hp -= Math.round(NADE_MAX_DMG * (1 - d / NADE_RADIUS));
+          v.link.send({ t: 'hurt' });
+          if (v.hp <= 0) this.kill(me, v, 'nade', false);
+        }
+        break;
+      }
       case 'chat': {
         const msg = String(m.msg || '').trim().slice(0, 100);
         if (msg) this.broadcast({ t: 'chat', name: me.name, team: me.team, msg });
@@ -116,15 +170,15 @@ export class Room {
       x: p.team === 'red' ? -50 : 50, y: 0, z: Math.random() * 44 - 22,
       yaw: p.team === 'red' ? -Math.PI / 2 : Math.PI / 2,
     };
-    Object.assign(p, { x: s.x, y: 0, z: s.z, yaw: s.yaw, pitch: 0, hp: 100, alive: true, spawnAt: Date.now() });
+    Object.assign(p, { x: s.x, y: 0, z: s.z, yaw: s.yaw, pitch: 0, hp: 100, alive: true, spawnAt: Date.now(), nadesLeft: NADES_PER_LIFE });
     p.link.send({ t: 'spawn', ...s });
   }
   kill(k, v, w, head) {
-    v.hp = 0; v.alive = false; v.d++; k.k++;
-    this.scores[k.team]++;
+    v.hp = 0; v.alive = false; v.d++;
+    if (k !== v) { k.k++; this.scores[k.team]++; } // 자기 수류탄에 죽으면 점수 없음
     this.broadcast({ t: 'kill', k: k.id, v: v.id, w, head });
     this.roster();
-    if (this.scores[k.team] >= WIN_SCORE && !this.ended) {
+    if (k !== v && this.scores[k.team] >= WIN_SCORE && !this.ended) {
       this.ended = true;
       this.broadcast({ t: 'round', state: 'end', winner: k.team });
       setTimeout(() => {

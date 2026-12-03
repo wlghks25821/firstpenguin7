@@ -38,7 +38,7 @@ const half = [
   [-40, 0, 9, 0.9, 1.0, 4, 'sand', SAND],
   [-7, 0, -12, 3, 1.0, 0.9, 'sand', SAND],
   // 상자들
-  [-23, 0, -3, 1.2, 1.2, 1.2, 'wood', CRATE],
+  [-23, 0, -8, 1.2, 1.2, 1.2, 'wood', CRATE],
   [-36, 0, 18, 1.2, 1.2, 1.2, 'wood', CRATE],
   [-36, 1.2, 18, 1.2, 1.2, 1.2, 'wood', CRATE],
   [-34.8, 0, 18, 1.2, 1.2, 1.2, 'wood', CRATE],
@@ -81,8 +81,43 @@ const half = [
   [-38, 0, -26, 0.9, 1.2, 0.9, 'barrel', BAR2],
   [-37, 0, -26.4, 0.9, 1.2, 0.9, 'barrel', BAR1],
   [-20, 0, 20, 0.9, 1.2, 0.9, 'barrel', BAR3],
+
+  // 경사로로 올라가는 전망대 (모래주머니로 엄폐)
+  [-20, 0, 31, 6, 2, 5, 'concrete', CONC],
+  [-20, 2, 28.7, 6, 0.6, 0.35, 'sand', SAND],
+  // 중앙 건물 옥상 엄폐 상자
+  [-2, 5.4, 2, 1.2, 1.2, 1.2, 'wood', CRATE],
 ];
 
 const mirror = ([x, y, z, ...rest]) => [-x, y, -z, ...rest];
 
 export const BOXES = [...walls, ...center, ...half, ...half.map(mirror)];
+
+// ---------- 경사로 (오르막/내리막) ----------
+// { x0, x1, z0, z1, h0, h1, axis } : axis 방향으로 h0(작은 쪽) → h1(큰 쪽) 높이로 기울어짐
+const rampsHalf = [
+  // 중앙 건물 옥상으로 올라가는 긴 경사로
+  { x0: -16.2, x1: -6.2, z0: -1, z1: 1, h0: 0, h1: 5.4, axis: 'x' },
+  // 전망대로 올라가는 경사로
+  { x0: -17, x1: -11, z0: 29.5, z1: 32.5, h0: 2, h1: 0, axis: 'x' },
+  // 스폰 옆 언덕 (올라갔다 내려가는 둔덕)
+  { x0: -43, x1: -38.5, z0: 27, z1: 33, h0: 0, h1: 1.3, axis: 'x' },
+  { x0: -38.5, x1: -34, z0: 27, z1: 33, h0: 1.3, h1: 0, axis: 'x' },
+  // 컨테이너 사이 작은 언덕
+  { x0: -24, x1: -20, z0: -6, z1: -2, h0: 0, h1: 0.9, axis: 'z' },
+  { x0: -24, x1: -20, z0: -2, z1: 2, h0: 0.9, h1: 0, axis: 'z' },
+];
+const mirrorRamp = (r) => ({ x0: -r.x1, x1: -r.x0, z0: -r.z1, z1: -r.z0, h0: r.h1, h1: r.h0, axis: r.axis });
+export const RAMPS = [...rampsHalf, ...rampsHalf.map(mirrorRamp)];
+
+// (x, z) 위치의 경사로 높이 (경사로 밖이면 0)
+export function rampHeight(x, z) {
+  let best = 0;
+  for (const r of RAMPS) {
+    if (x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) continue;
+    const t = r.axis === 'x' ? (x - r.x0) / (r.x1 - r.x0) : (z - r.z0) / (r.z1 - r.z0);
+    const h = r.h0 + (r.h1 - r.h0) * t;
+    if (h > best) best = h;
+  }
+  return best;
+}

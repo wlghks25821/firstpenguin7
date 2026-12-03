@@ -46,6 +46,8 @@
   #ammobox { right: 20px; bottom: 20px; text-align: right; font-size: 32px; font-weight: bold; }
   #ammobox small { font-size: 16px; color: #aaa; }
   #wname { font-size: 13px; color: #ccc; font-weight: normal; }
+  #nadebox { font-size: 13px; color: #ccc; font-weight: normal; margin: 2px 0; }
+  #nadebox b { color: #f2c14e; }
   #scorebar { left: 50%; top: 14px; transform: translateX(-50%); font-size: 22px; font-weight: bold; display: flex; gap: 18px; align-items: center; }
   .red { color: #ff6a5c; } .blue { color: #6aa5ff; }
   #goal { font-size: 11px; color: #aaa; font-weight: normal; }
@@ -107,9 +109,9 @@
     </div>
     <div class="err" id="err"></div>
     <div class="help">
-      <span style="float:right;color:#4a5560">v5</span>
+      <span style="float:right;color:#4a5560">v6</span>
       <kbd>WASD</kbd> 이동 · <kbd>Shift</kbd> 달리기 · <kbd>C</kbd> 앉기 · <kbd>Space</kbd> 점프<br>
-      <kbd>좌클릭</kbd> 사격 · <kbd>우클릭</kbd> 조준 · <kbd>R</kbd> 재장전 · <kbd>1</kbd>/<kbd>2</kbd> 주무기/권총<br>
+      <kbd>좌클릭</kbd> 사격 · <kbd>우클릭</kbd> 조준 · <kbd>R</kbd> 재장전 · <kbd>G</kbd> 수류탄 · <kbd>1</kbd>/<kbd>2</kbd> 주무기/권총<br>
       <kbd>Tab</kbd> 점수판 · <kbd>Enter</kbd> 채팅 · <kbd>Esc</kbd> 메뉴
     </div>
   </div>
@@ -128,7 +130,7 @@
   <div id="chatlog"></div>
   <input id="chatin" type="text" maxlength="100" placeholder="메시지 입력 후 Enter (Esc 취소)">
   <div class="hbox" id="hpbox"><small>HP</small><span id="hpTxt">100</span><div id="hpbar"><div id="hpfill"></div></div></div>
-  <div class="hbox" id="ammobox"><div id="wname">AR-7</div><span id="ammoTxt">30</span> <small>/ <span id="resTxt">150</span></small></div>
+  <div class="hbox" id="ammobox"><div id="wname">AR-7</div><div id="nadebox">수류탄 <b id="nadeTxt">2</b> <kbd>G</kbd></div><span id="ammoTxt">30</span> <small>/ <span id="resTxt">150</span></small></div>
   <div id="reloadmsg">재장전 중...</div>
   <div id="center-msg"></div>
   <div id="toast"></div>
@@ -182,6 +184,6 @@
   }, 6000);
 </script>
 <script src="vendor/peerjs.min.js?v=5"></script>
-<script type="module" src="game.js?v=5"></script>
+<script type="module" src="game.js?v=6"></script>
 </body>
 </html>

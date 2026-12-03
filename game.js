@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
-import { BOXES, HALF_X, HALF_Z } from './map.js?v=5';
-import { Room } from './room.js?v=5';
+import { BOXES, RAMPS, rampHeight, HALF_X, HALF_Z } from './map.js?v=6';
+import { Room } from './room.js?v=6';
 window.__fp7Loaded = true;
 
 // 사지방처럼 저장소가 막힌 브라우저에서도 멈추지 않게
@@ -20,7 +20,8 @@ const WEAP = {
 };
 const BASE_FOV = 75, GRAV = 20, JUMP = 7.5;
 const EYE = 1.6, EYE_C = 1.1, H = 1.75, H_C = 1.2, R = 0.3;
-const SHORT_NAME = { rifle: 'AR-7', sniper: 'SR-9', pistol: 'P-9' };
+const SHORT_NAME = { rifle: 'AR-7', sniper: 'SR-9', pistol: 'P-9', nade: '수류탄' };
+const NADES_PER_LIFE = 2, NADE_FUSE = 2.5, NADE_RADIUS = 7;
 const TEAM_NAME = { red: '레드팀', blue: '블루팀' };
 
 let sens = parseFloat(store.get('fp7_sens') || '1');
@@ -144,6 +145,24 @@ for (const [x, y, z, w, h, d, kind, color] of BOXES) {
   aabbs.push({ minX: x - w / 2, maxX: x + w / 2, minY: y, maxY: y + h, minZ: z - d / 2, maxZ: z + d / 2 });
 }
 
+// 경사로: 상자 모양에서 윗면 높이만 기울여서 만듦
+const rampMat = new THREE.MeshLambertMaterial({ map: TEX.concrete, color: 0xa39d90 });
+for (const r of RAMPS) {
+  const w = r.x1 - r.x0, d = r.z1 - r.z0;
+  const g = boxGeo(w, 1, d, 2);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) < 0) { pos.setY(i, 0); continue; }
+    const t = r.axis === 'x' ? (pos.getX(i) + w / 2) / w : (pos.getZ(i) + d / 2) / d;
+    pos.setY(i, Math.max(0.02, r.h0 + (r.h1 - r.h0) * t));
+  }
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, rampMat);
+  m.position.set((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2);
+  scene.add(m);
+  solids.push(m);
+}
+
 // ================= 1인칭 총 모델 =================
 const vm = new THREE.Group();
 vmScene.add(vm);
@@ -239,7 +258,7 @@ const me = {
   pos: new THREE.Vector3(-50, 0, 0), vel: new THREE.Vector3(), yaw: 0, pitch: 0,
   onGround: false, crouch: false, eye: EYE, hp: 100, alive: false,
   weapon: 'rifle', ammo: { rifle: 30, sniper: 5, pistol: 12 }, reserve: { rifle: 150, sniper: 25, pistol: 60 },
-  primary: 'rifle', engaged: false,
+  primary: 'rifle', engaged: false, nades: NADES_PER_LIFE, nadeCool: 0,
   cool: 0, reloading: 0, ads: false, bloom: 0, deathT: 0,
 };
 
@@ -252,6 +271,7 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'Tab') { e.preventDefault(); $('scoreboard').style.display = 'block'; }
   if (e.code === 'KeyR') startReload();
+  if (e.code === 'KeyG') throwNade();
   if (e.code === 'Digit1') switchWeapon(me.primary);
   if (e.code === 'Digit2') switchWeapon('pistol');
   if (e.code === 'Enter') { e.preventDefault(); openChat(); }
@@ -542,7 +562,7 @@ function handle(m) {
     case 'spawn':
       me.pos.set(m.x, m.y, m.z); me.vel.set(0, 0, 0); me.yaw = m.yaw; me.pitch = 0;
       me.alive = true; me.hp = 100; me.crouch = false; me.eye = EYE;
-      me.primary = chosenPrimary; me.engaged = false;
+      me.primary = chosenPrimary; me.engaged = false; me.nades = NADES_PER_LIFE;
       for (const k in WEAP) { me.ammo[k] = WEAP[k].mag; me.reserve[k] = WEAP[k].reserve; }
       me.reloading = 0; me.weapon = me.primary;
       $('dead').style.display = 'none';
@@ -559,6 +579,12 @@ function handle(m) {
       if (av) { flashLight.position.copy(o); flashLight.intensity = 6; }
       break;
     }
+    case 'nade':
+      spawnNade(m.id + '-' + m.n, m.o, m.v, false);
+      break;
+    case 'boom':
+      explosion(m.p, (m.id === myId ? 'me' : m.id) + '-' + m.n);
+      break;
     case 'hurt':
       me.engaged = true;
       hurtFlash();
@@ -701,16 +727,109 @@ function fire() {
   kick = 1;
 }
 
+// ================= 수류탄 =================
+const nades = new Map(); // id -> { mesh, pos, vel, t, mine }
+const nadeGeo = new THREE.SphereGeometry(0.09, 8, 6);
+const nadeMat = new THREE.MeshLambertMaterial({ color: 0x3d4a2a });
+let nadeSeq = 0;
+function spawnNade(id, o, v, mine) {
+  const mesh = new THREE.Mesh(nadeGeo, nadeMat);
+  mesh.position.set(o[0], o[1], o[2]);
+  scene.add(mesh);
+  nades.set(id, { mesh, pos: mesh.position, vel: new THREE.Vector3(v[0], v[1], v[2]), t: 0, mine, nid: id });
+}
+function throwNade() {
+  if (!me.alive || me.nades <= 0 || me.nadeCool > 0 || roundOver || chatting || !locked) return;
+  me.nades--; me.nadeCool = 0.8; me.engaged = true;
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const o = camera.position.clone().addScaledVector(dir, 0.5);
+  const v = dir.multiplyScalar(17).add(new THREE.Vector3(me.vel.x * 0.5, 3, me.vel.z * 0.5));
+  const nid = ++nadeSeq;
+  const oa = [o.x, o.y, o.z].map((n) => +n.toFixed(2)), va = [v.x, v.y, v.z].map((n) => +n.toFixed(2));
+  send({ t: 'nade', n: nid, o: oa, v: va });
+  spawnNade('me-' + nid, oa, va, true);
+  beep(500, 0.05, 0.08, 'triangle');
+}
+function inBox(p) {
+  for (const b of aabbs) if (p.x > b.minX && p.x < b.maxX && p.y > b.minY && p.y < b.maxY && p.z > b.minZ && p.z < b.maxZ) return true;
+  return false;
+}
+function updateNades(dt) {
+  for (const [id, n] of nades) {
+    n.t += dt;
+    n.vel.y -= 18 * dt;
+    // 축별로 움직이며 벽/바닥/경사로에 튕김
+    for (const ax of ['x', 'y', 'z']) {
+      const old = n.pos[ax];
+      n.pos[ax] += n.vel[ax] * dt;
+      const floor = rampHeight(n.pos.x, n.pos.z) + 0.09;
+      let bounce = inBox(n.pos);
+      if (!bounce && n.pos.y < floor) {
+        if (ax === 'y' || floor - n.pos.y < 0.15) n.pos.y = floor; // 바닥에 닿거나 완만한 경사를 굴러 올라감
+        else bounce = true; // 경사로 옆면에 부딪힘
+        if (ax === 'y') bounce = 'floor';
+      }
+      if (bounce) {
+        if (bounce !== 'floor') n.pos[ax] = old;
+        if (ax === 'y' && n.vel.y < 0) { n.vel.x *= 0.6; n.vel.z *= 0.6; }
+        if (Math.abs(n.vel[ax]) > 3) beep(260, 0.03, 0.04, 'triangle');
+        n.vel[ax] *= -0.35;
+      }
+    }
+    n.mesh.rotation.x += dt * 8;
+    if (n.mine && n.t >= NADE_FUSE && !n.sent) {
+      n.sent = true;
+      send({ t: 'boom', n: +id.split('-')[1], p: [n.pos.x, n.pos.y, n.pos.z].map((v) => +v.toFixed(2)) });
+    }
+    if (n.t > NADE_FUSE + 3) { scene.remove(n.mesh); nades.delete(id); } // 혹시 boom이 안 오면 정리
+  }
+}
+function explosion(p, id) {
+  const n = nades.get(id);
+  if (n) { scene.remove(n.mesh); nades.delete(id); }
+  const pos = new THREE.Vector3(p[0], p[1], p[2]);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.9, depthWrite: false }));
+  ball.position.copy(pos);
+  addEffect(ball, 0.45, (e, k) => { e.obj.scale.setScalar(0.5 + (1 - k) * 4.5); e.obj.material.opacity = 0.9 * k; e.obj.material.color.setHSL(0.08 * k, 1, 0.3 + 0.3 * k); });
+  const smoke = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshLambertMaterial({ color: 0x555555, transparent: true, opacity: 0.6, depthWrite: false }));
+  smoke.position.copy(pos);
+  addEffect(smoke, 1.6, (e, k) => { e.obj.scale.setScalar(1.5 + (1 - k) * 3); e.obj.position.y = pos.y + (1 - k) * 2; e.obj.material.opacity = 0.6 * k; });
+  flashLight.position.copy(pos); flashLight.intensity = 30;
+  const d = pos.distanceTo(camera.position);
+  if (actx) {
+    const a = actx, t = a.currentTime, vol = Math.min(1, 6 / (d + 4));
+    const src = a.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = 0.5;
+    const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(1500, t); f.frequency.exponentialRampToValueAtTime(80, t + 0.9);
+    const g = a.createGain(); g.gain.setValueAtTime(0.9 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
+    src.connect(f).connect(g).connect(a.destination); src.start(t); src.stop(t + 1.0);
+  }
+  if (d < NADE_RADIUS * 2) shake = Math.max(shake, (1 - d / (NADE_RADIUS * 2)) * 0.6);
+}
+let shake = 0;
+
 // ================= 이동/충돌 =================
 function overlaps(b, h) {
   const p = me.pos;
   return p.x + R > b.minX && p.x - R < b.maxX && p.z + R > b.minZ && p.z - R < b.maxZ && p.y + h > b.minY + 0.001 && p.y < b.maxY - 0.001;
 }
+const STEP = 0.45; // 이 높이 이하 턱은 자동으로 올라감
+// 몸 크기(발 네 모서리 + 가운데) 기준 경사로 높이
+function footH(x, z) {
+  const r = R * 0.9;
+  return Math.max(rampHeight(x, z), rampHeight(x - r, z - r), rampHeight(x + r, z - r), rampHeight(x - r, z + r), rampHeight(x + r, z + r));
+}
 function moveAxis(axis, amt, h) {
   if (amt === 0) return;
+  const before = me.pos[axis];
   me.pos[axis] += amt;
   for (const b of aabbs) {
     if (!overlaps(b, h)) continue;
+    if (axis !== 'y' && me.onGround && b.maxY - me.pos.y <= STEP) {
+      const oldY = me.pos.y;
+      me.pos.y = b.maxY;
+      if (!aabbs.some((o) => overlaps(o, h))) continue;
+      me.pos.y = oldY;
+    }
     if (axis === 'x') me.pos.x = amt > 0 ? b.minX - R - 0.001 : b.maxX + R + 0.001;
     else if (axis === 'z') me.pos.z = amt > 0 ? b.minZ - R - 0.001 : b.maxZ + R + 0.001;
     else {
@@ -719,6 +838,8 @@ function moveAxis(axis, amt, h) {
       me.vel.y = 0;
     }
   }
+  // 경사로 옆면(높은 쪽)으로는 못 걸어 들어감
+  if (axis !== 'y' && footH(me.pos.x, me.pos.z) - me.pos.y > 0.6) me.pos[axis] = before;
 }
 function canStand() { return !aabbs.some((b) => overlaps(b, H)); }
 
@@ -741,11 +862,17 @@ function updateMe(dt) {
   me.vel.z += (dz * speed - me.vel.z) * Math.min(1, accel * dt);
   if (keys.Space && me.onGround) { me.vel.y = JUMP; }
   me.vel.y -= GRAV * dt;
-  me.onGround = false;
   moveAxis('x', me.vel.x * dt, h);
   moveAxis('z', me.vel.z * dt, h);
+  const wasGround = me.onGround;
+  me.onGround = false;
   moveAxis('y', me.vel.y * dt, h);
-  if (me.pos.y <= 0) { me.pos.y = 0; me.vel.y = 0; me.onGround = true; }
+  // 경사로/바닥 높이 처리
+  const g = footH(me.pos.x, me.pos.z);
+  if (me.pos.y <= g) { me.pos.y = g; me.vel.y = 0; me.onGround = true; }
+  else if (!me.onGround && wasGround && me.vel.y <= 0 && me.pos.y - g < 0.35 && !aabbs.some((b) => b.maxY <= me.pos.y + 0.01 && b.maxY > g && me.pos.x + R > b.minX && me.pos.x - R < b.maxX && me.pos.z + R > b.minZ && me.pos.z - R < b.maxZ)) {
+    me.pos.y = g; me.vel.y = 0; me.onGround = true; // 내리막에서 붕 뜨지 않게 붙여줌
+  }
   me.pos.x = clamp(me.pos.x, -HALF_X + R, HALF_X - R);
   me.pos.z = clamp(me.pos.z, -HALF_Z + R, HALF_Z - R);
   me.eye += ((me.crouch ? EYE_C : EYE) - me.eye) * Math.min(1, dt * 12);
@@ -793,6 +920,7 @@ function loop() {
     if (me.alive) {
       camera.position.set(me.pos.x, me.pos.y + me.eye, me.pos.z);
       camera.rotation.set(me.pitch, me.yaw, 0);
+      if (shake > 0) { camera.rotation.x += (Math.random() - 0.5) * shake * 0.1; camera.rotation.y += (Math.random() - 0.5) * shake * 0.1; shake = Math.max(0, shake - dt * 1.5); }
     } else {
       me.deathT += dt;
       const t = Math.min(1, me.deathT * 1.5);
@@ -837,6 +965,8 @@ function loop() {
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 150);
 
     updateAvatars(dt);
+    updateNades(dt);
+    me.nadeCool -= dt;
 
     // 네트워크 전송 (20Hz)
     sendT += dt;
@@ -853,6 +983,7 @@ function loop() {
     $('ammoTxt').textContent = me.ammo[me.weapon];
     $('resTxt').textContent = me.reserve[me.weapon];
     $('wname').textContent = W.name;
+    $('nadeTxt').textContent = me.nades;
     $('reloadmsg').style.display = me.reloading > 0 ? 'block' : 'none';
     $('crosshair').className = scoped ? 'hide' : adsT > 0.5 ? 'ads' : '';
   } else {
