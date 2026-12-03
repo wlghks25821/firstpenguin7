@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BOXES, HALF_X, HALF_Z } from './map.js';
+import { Room } from './room.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -17,7 +18,7 @@ let sens = parseFloat(localStorage.getItem('fp7_sens') || '1');
 
 // ================= 렌더러 =================
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
 renderer.autoClear = false;
 document.body.prepend(renderer.domElement);
@@ -207,7 +208,7 @@ function makeSoldier(team) {
 }
 
 // ================= 상태 =================
-let ws = null, myId = null, myTeam = null, roomCode = null, inGame = false, roundOver = false, winScore = 30;
+let myId = null, myTeam = null, roomCode = null, inGame = false, roundOver = false, winScore = 30;
 const roster = new Map();   // id -> {name, team, k, d}
 const avatars = new Map();  // id -> 원격 플레이어
 let scores = { red: 0, blue: 0 };
@@ -350,24 +351,95 @@ function bulletHole(point, normal) {
 }
 
 // ================= 네트워크 =================
-function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+// P2P 방식: 방장 브라우저가 서버 역할(Room)을 하고, 참가자는 PeerJS로 방장에게 직접 연결
+const PEER_PREFIX = 'fp7-room-';
+// 테스트용: ?peerhost=호스트&peerport=포트 로 다른 중계 서버 지정 가능
+const _qp = new URLSearchParams(location.search);
+const PEER_OPTS = _qp.get('peerhost') ? { host: _qp.get('peerhost'), port: +(_qp.get('peerport') || 443), path: '/', secure: location.protocol === 'https:' } : {};
+let peer = null, sendFn = () => {}, hostConn = null, connecting = false;
+function send(obj) { sendFn(obj); }
 
-function connect(firstMsg) {
-  $('err').textContent = '접속 중...';
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-  ws.onopen = () => { $('err').textContent = ''; send(firstMsg); };
-  ws.onmessage = (e) => handle(JSON.parse(e.data));
-  ws.onclose = () => {
-    if (inGame) { alert('서버와 연결이 끊겼어요.'); location.href = location.pathname; }
-    else if (!$('err').textContent || $('err').textContent === '접속 중...') $('err').textContent = '서버에 접속할 수 없어요.';
-  };
+function genCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c = '';
+  for (let i = 0; i < 6; i++) c += chars[Math.floor(Math.random() * chars.length)];
+  return c;
+}
+function failConnect(msg) {
+  connecting = false;
+  $('err').textContent = msg;
+  if (peer) { try { peer.destroy(); } catch {} peer = null; }
+}
+function lostConnection(msg) {
+  if (!inGame) return;
+  inGame = false;
+  alert(msg);
+  location.href = location.pathname;
+}
+
+function createRoom(name, tries = 0) {
+  if (typeof Peer === 'undefined') return failConnect('네트워크 모듈을 불러오지 못했어요. 새로고침 해보세요.');
+  connecting = true;
+  $('err').textContent = '방 만드는 중...';
+  const code = genCode();
+  peer = new Peer(PEER_PREFIX + code, PEER_OPTS);
+  peer.on('open', () => {
+    const room = new Room(code);
+    // 방장 자신은 네트워크 없이 바로 연결 (비동기로 처리해서 순서 꼬임 방지)
+    const local = room.join({ send: (o) => queueMicrotask(() => handle(o)) }, name);
+    sendFn = (o) => room.message(local, o);
+    connecting = false;
+    $('err').textContent = '';
+    peer.on('connection', (conn) => {
+      let player = null;
+      conn.on('data', (m) => {
+        if (!player) {
+          if (m && m.t === 'join') player = room.join({ send: (o) => { if (conn.open) conn.send(o); } }, m.name);
+          return;
+        }
+        room.message(player, m);
+      });
+      conn.on('close', () => room.leave(player));
+      conn.on('error', () => room.leave(player));
+    });
+  });
+  peer.on('disconnected', () => { if (peer && !peer.destroyed) peer.reconnect(); });
+  peer.on('error', (err) => {
+    if (err.type === 'unavailable-id' && tries < 3) { peer.destroy(); return createRoom(name, tries + 1); }
+    if (inGame) { console.warn(err); return; }
+    failConnect('연결 실패: ' + (err.type === 'network' || err.type === 'server-error' ? '중계 서버에 접속할 수 없어요. 인터넷을 확인하세요.' : err.message));
+  });
+}
+
+function joinRoom(name, code) {
+  if (typeof Peer === 'undefined') return failConnect('네트워크 모듈을 불러오지 못했어요. 새로고침 해보세요.');
+  connecting = true;
+  $('err').textContent = '방에 접속 중...';
+  peer = new Peer(PEER_OPTS);
+  const timeout = setTimeout(() => {
+    if (!inGame) failConnect('접속 시간 초과. 초대코드를 확인하거나, 이 네트워크가 P2P 연결을 막고 있을 수 있어요.');
+  }, 15000);
+  peer.on('open', () => {
+    hostConn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
+    hostConn.on('open', () => {
+      sendFn = (o) => { if (hostConn.open) hostConn.send(o); };
+      hostConn.send({ t: 'join', name });
+    });
+    hostConn.on('data', (m) => { if (m && m.t === 'welcome') clearTimeout(timeout); handle(m); });
+    hostConn.on('close', () => lostConnection('방장과 연결이 끊겼어요. (방장이 나갔거나 인터넷이 끊김)'));
+  });
+  peer.on('error', (err) => {
+    clearTimeout(timeout);
+    if (inGame) { console.warn(err); return; }
+    if (err.type === 'peer-unavailable') failConnect('방을 찾을 수 없어요. 초대코드를 확인하세요.');
+    else failConnect('연결 실패: ' + err.message);
+  });
 }
 
 function handle(m) {
   switch (m.t) {
     case 'error':
-      $('err').textContent = m.msg;
-      ws.onclose = null; ws.close();
+      failConnect(m.msg);
       break;
     case 'welcome':
       myId = m.id; myTeam = m.team; roomCode = m.code; winScore = m.win || 30; inGame = true;
@@ -377,7 +449,7 @@ function handle(m) {
       $('pauseCode').textContent = roomCode;
       $('goal').textContent = '목표 ' + winScore;
       $('teamTxt').innerHTML = `<span class="${myTeam}">${TEAM_NAME[myTeam]}</span>`;
-      history.replaceState(null, '', '?room=' + roomCode);
+      history.replaceState(null, '', '?room=' + roomCode + (_qp.get('peerhost') ? '&peerhost=' + _qp.get('peerhost') + '&peerport=' + _qp.get('peerport') : ''));
       updatePause();
       break;
     case 'roster':
@@ -755,12 +827,12 @@ function getName() {
   localStorage.setItem('fp7_name', n);
   return n;
 }
-$('btnCreate').onclick = () => { const name = getName(); if (name) { audio(); connect({ t: 'create', name }); } };
+$('btnCreate').onclick = () => { const name = getName(); if (name) { audio(); if (!connecting) createRoom(name); } };
 $('btnJoin').onclick = () => {
   const name = getName(); if (!name) return;
   const code = codeIn.value.trim().toUpperCase();
   if (code.length !== 6) { $('err').textContent = '6자리 초대코드를 입력하세요.'; codeIn.focus(); return; }
-  audio(); connect({ t: 'join', name, code });
+  audio(); if (!connecting) joinRoom(name, code);
 };
 codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').click(); });
 nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') (codeIn.value ? $('btnJoin') : $('btnCreate')).click(); });
