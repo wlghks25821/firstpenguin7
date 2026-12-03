@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
-import { BOXES, RAMPS, rampHeight, HALF_X, HALF_Z } from './map.js?v=6';
-import { Room } from './room.js?v=6';
+import { BOXES, RAMPS, rampHeight, HALF_X, HALF_Z } from './map.js?v=7';
+import { Room } from './room.js?v=7';
 window.__fp7Loaded = true;
 
 // 사지방처럼 저장소가 막힌 브라우저에서도 멈추지 않게
@@ -17,10 +17,11 @@ const WEAP = {
   rifle:  { name: 'AR-7 돌격소총', auto: true,  interval: 0.1,  mag: 30, reserve: 150, reload: 2.1, spread: 0.006, move: 0.035, air: 0.08, recoil: 0.011, fov: 50, pitch: 1.0, adsMul: 0.35 },
   sniper: { name: 'SR-9 저격총',   auto: false, interval: 1.2,  mag: 5,  reserve: 25,  reload: 2.8, spread: 0.05,  move: 0.08,  air: 0.15, recoil: 0.05,  fov: 22, pitch: 0.7, adsMul: 0, scope: true },
   pistol: { name: 'P-9 권총',      auto: false, interval: 0.18, mag: 12, reserve: 60,  reload: 1.4, spread: 0.005, move: 0.02,  air: 0.05, recoil: 0.025, fov: 62, pitch: 1.35, adsMul: 0.35 },
+  knife:  { name: '컴뱃 나이프',   melee: true, auto: false, interval: 0.5, mag: 0, reserve: 0, reload: 1, spread: 0, move: 0, air: 0, recoil: 0, fov: 75, pitch: 1, adsMul: 1 },
 };
 const BASE_FOV = 75, GRAV = 20, JUMP = 7.5;
 const EYE = 1.6, EYE_C = 1.1, H = 1.75, H_C = 1.2, R = 0.3;
-const SHORT_NAME = { rifle: 'AR-7', sniper: 'SR-9', pistol: 'P-9', nade: '수류탄' };
+const SHORT_NAME = { rifle: 'AR-7', sniper: 'SR-9', pistol: 'P-9', knife: '칼', nade: '수류탄' };
 const NADES_PER_LIFE = 2, NADE_FUSE = 2.5, NADE_RADIUS = 7;
 const TEAM_NAME = { red: '레드팀', blue: '블루팀' };
 
@@ -194,6 +195,15 @@ part(gunSniper, 0.065, 0.11, 0.26, 0, -0.03, 0.3, mGun2);
 const muzzleSniper = new THREE.Object3D(); muzzleSniper.position.set(0, 0.01, -0.9); gunSniper.add(muzzleSniper);
 vm.add(gunSniper);
 
+const knifeVM = new THREE.Group();
+const mBlade = new THREE.MeshLambertMaterial({ color: 0xc8ccd0 });
+part(knifeVM, 0.035, 0.035, 0.13, 0, 0, 0.02, mGun);
+part(knifeVM, 0.07, 0.05, 0.015, 0, 0, -0.05, mGun);
+part(knifeVM, 0.012, 0.045, 0.22, 0, 0.005, -0.165, mBlade);
+const muzzleKnife = new THREE.Object3D(); muzzleKnife.position.set(0, 0, -0.28); knifeVM.add(muzzleKnife);
+vm.add(knifeVM);
+let swingT = 0;
+
 const gunPistol = new THREE.Group();
 part(gunPistol, 0.05, 0.06, 0.24, 0, 0, -0.06, mGun);
 part(gunPistol, 0.045, 0.13, 0.06, 0, -0.08, 0.03, mGun2);
@@ -274,6 +284,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') throwNade();
   if (e.code === 'Digit1') switchWeapon(me.primary);
   if (e.code === 'Digit2') switchWeapon('pistol');
+  if (e.code === 'Digit3') switchWeapon('knife');
   if (e.code === 'Enter') { e.preventDefault(); openChat(); }
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 });
@@ -676,9 +687,31 @@ function hitTargets() {
   for (const av of avatars.values()) if (av.alive) list.push(...av.parts);
   return list;
 }
+function stab() {
+  me.cool = WEAP.knife.interval; swingT = 1; me.engaged = true;
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  camera.updateMatrixWorld();
+  ray.set(camera.position, dir); ray.far = 2.3;
+  const hit = ray.intersectObjects(hitTargets(), false)[0];
+  // 칼 휘두르는 소리
+  if (actx) {
+    const a = actx, t = a.currentTime;
+    const src = a.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = 1.6;
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(5000, t + 0.15);
+    const g = a.createGain(); g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    src.connect(f).connect(g).connect(a.destination); src.start(t); src.stop(t + 0.2);
+  }
+  if (!hit) return;
+  const ud = hit.object.userData;
+  if (ud.pid) {
+    const target = roster.get(ud.pid);
+    if (target && target.team !== myTeam) { send({ t: 'stab', id: ud.pid, part: ud.part }); hitMarker(ud.part === 'head'); }
+  } else beep(1500, 0.03, 0.06, 'square');
+}
 function tryFire() {
   if (!me.alive || !locked || me.cool > 0 || me.reloading > 0 || roundOver || chatting) return;
   const w = me.weapon;
+  if (WEAP[w].melee) { stab(); return; }
   if (me.ammo[w] <= 0) { beep(900, 0.03, 0.08); me.cool = 0.25; startReload(); return; }
   fire();
 }
@@ -743,7 +776,7 @@ function throwNade() {
   me.nades--; me.nadeCool = 0.8; me.engaged = true;
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
   const o = camera.position.clone().addScaledVector(dir, 0.5);
-  const v = dir.multiplyScalar(17).add(new THREE.Vector3(me.vel.x * 0.5, 3, me.vel.z * 0.5));
+  const v = dir.multiplyScalar(26).add(new THREE.Vector3(me.vel.x * 0.5, 4.5, me.vel.z * 0.5));
   const nid = ++nadeSeq;
   const oa = [o.x, o.y, o.z].map((n) => +n.toFixed(2)), va = [v.x, v.y, v.z].map((n) => +n.toFixed(2));
   send({ t: 'nade', n: nid, o: oa, v: va });
@@ -852,7 +885,8 @@ function updateMe(dt) {
   const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
   const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   const sprint = keys.ShiftLeft && f > 0 && !me.ads && !me.crouch;
-  const speed = me.crouch ? 2.6 : sprint ? 8.2 : me.ads ? 3.4 : 5.4;
+  const knife = me.weapon === 'knife';
+  const speed = me.crouch ? 2.6 : sprint ? (knife ? 9 : 8.2) : me.ads && !knife ? 3.4 : knife ? 6.3 : 5.4;
   const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
   let dx = -sin * f + cos * s, dz = -cos * f - sin * s;
   const len = Math.hypot(dx, dz);
@@ -928,7 +962,7 @@ function loop() {
       camera.rotation.set(me.pitch * (1 - t) - 0.3 * t, me.yaw, 0.8 * t);
     }
     const W = WEAP[me.weapon];
-    adsT += ((me.ads && me.alive && me.reloading <= 0 ? 1 : 0) - adsT) * Math.min(1, dt * 14);
+    adsT += ((me.ads && !W.melee && me.alive && me.reloading <= 0 ? 1 : 0) - adsT) * Math.min(1, dt * 14);
     const fov = BASE_FOV + (W.fov - BASE_FOV) * adsT;
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 
@@ -942,6 +976,7 @@ function loop() {
     gunRifle.visible = me.weapon === 'rifle' && me.alive;
     gunSniper.visible = me.weapon === 'sniper' && me.alive;
     gunPistol.visible = me.weapon === 'pistol' && me.alive;
+    knifeVM.visible = me.weapon === 'knife' && me.alive;
     const scoped = !!W.scope && adsT > 0.85 && me.alive;
     $('scope').style.display = scoped ? 'block' : 'none';
     const speed = hsp();
@@ -949,9 +984,9 @@ function loop() {
     const bob = me.onGround ? Math.min(speed / 5, 1) * (1 - adsT * 0.85) : 0;
     kick = Math.max(0, kick - dt * 12);
     switchT = Math.max(0, switchT - dt * 3);
-    const hip = { rifle: [0.2, -0.2, -0.35], sniper: [0.2, -0.2, -0.38], pistol: [0.18, -0.17, -0.38] }[me.weapon];
+    const hip = { rifle: [0.2, -0.2, -0.35], sniper: [0.2, -0.2, -0.38], pistol: [0.18, -0.17, -0.38], knife: [0.2, -0.2, -0.32] }[me.weapon];
     // 조준 시 총을 화면 중앙 아래로 내려서 적이 가려지지 않게 함
-    const aim = { rifle: [0.03, -0.15, -0.34], sniper: [0, -0.1, -0.3], pistol: [0.02, -0.12, -0.34] }[me.weapon];
+    const aim = { rifle: [0.03, -0.15, -0.34], sniper: [0, -0.1, -0.3], pistol: [0.02, -0.12, -0.34], knife: [0.2, -0.2, -0.32] }[me.weapon];
     vm.position.set(
       hip[0] + (aim[0] - hip[0]) * adsT + Math.sin(bobT) * 0.012 * bob,
       hip[1] + (aim[1] - hip[1]) * adsT + Math.abs(Math.cos(bobT)) * 0.012 * bob - switchT * 0.25,
@@ -959,7 +994,14 @@ function loop() {
     );
     const rel = me.reloading > 0 ? Math.sin(Math.PI * (1 - me.reloading / W.reload)) : 0;
     vm.rotation.set(kick * 0.06 - rel * 0.7, 0, rel * 0.4);
-    const mz = { rifle: muzzleRifle, sniper: muzzleSniper, pistol: muzzlePistol }[me.weapon];
+    if (me.weapon === 'knife') {
+      // 칼 휘두르기: 오른쪽 위에서 왼쪽 아래로 베기
+      swingT = Math.max(0, swingT - dt * 4);
+      const sw = Math.sin(swingT * Math.PI);
+      vm.rotation.set(-0.3 - sw * 0.6, 0.4 + sw * 0.9, -0.5 + sw * 1.2);
+      vm.position.x -= sw * 0.15; vm.position.z -= sw * 0.12;
+    }
+    const mz = { rifle: muzzleRifle, sniper: muzzleSniper, pistol: muzzlePistol, knife: muzzleKnife }[me.weapon];
     vm.updateMatrixWorld();
     mz.getWorldPosition(flashMesh.position);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 150);
@@ -980,8 +1022,8 @@ function loop() {
     const hpf = $('hpfill');
     hpf.style.width = me.hp + '%';
     hpf.style.background = me.hp > 50 ? '#6be36b' : me.hp > 25 ? '#f2c14e' : '#ff5c5c';
-    $('ammoTxt').textContent = me.ammo[me.weapon];
-    $('resTxt').textContent = me.reserve[me.weapon];
+    $('ammoTxt').textContent = W.melee ? '∞' : me.ammo[me.weapon];
+    $('resTxt').textContent = W.melee ? '-' : me.reserve[me.weapon];
     $('wname').textContent = W.name;
     $('nadeTxt').textContent = me.nades;
     $('reloadmsg').style.display = me.reloading > 0 ? 'block' : 'none';

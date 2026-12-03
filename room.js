@@ -1,5 +1,5 @@
 // 방장 브라우저에서 돌아가는 게임 서버 로직 (설치 필요 없음)
-import { BOXES } from './map.js?v=6';
+import { BOXES } from './map.js?v=7';
 const MAX_PLAYERS = 12;
 const WIN_SCORE = 30;
 const RESPAWN_MS = 3000;
@@ -123,7 +123,7 @@ export class Room {
         me.nades.delete(n);
         const age = Date.now() - info.t;
         if (age < 1800 || age > 8000) break;
-        if (Math.hypot(p[0] - info.o[0], p[1] - info.o[1], p[2] - info.o[2]) > 50) break;
+        if (Math.hypot(p[0] - info.o[0], p[1] - info.o[1], p[2] - info.o[2]) > 90) break;
         this.broadcast({ t: 'boom', id: me.id, n, p });
         if (this.ended) break;
         const now = Date.now();
@@ -139,6 +139,22 @@ export class Room {
           v.link.send({ t: 'hurt' });
           if (v.hp <= 0) this.kill(me, v, 'nade', false);
         }
+        break;
+      }
+      case 'stab': {
+        const now = Date.now();
+        if (!me.alive || this.ended || now - (me.lastStab || 0) < 400) break;
+        me.lastStab = now;
+        const v = this.players.get(String(m.id));
+        if (!v || !v.alive || v.team === me.team || now - v.spawnAt < SPAWN_PROTECT_MS) break;
+        const dx = me.x - v.x, dz = me.z - v.z;
+        if (Math.hypot(dx, me.y - v.y, dz) > 3.2) break; // 너무 멀면 무효
+        // 등 뒤에서 찌르면 한 방
+        const back = (-Math.sin(v.yaw) * dx + -Math.cos(v.yaw) * dz) / (Math.hypot(dx, dz) || 1) < -0.3;
+        const head = m.part === 'head';
+        v.hp -= back ? 100 : head ? 75 : 55;
+        v.link.send({ t: 'hurt' });
+        if (v.hp <= 0) this.kill(me, v, 'knife', head || back);
         break;
       }
       case 'chat': {
