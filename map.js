@@ -207,6 +207,85 @@ const cityRamps = [
   { x0: -20, x1: -13, z0: 6, z1: 10, h0: 3, h1: 0, axis: 'x' },
 ];
 
+// ======================= 4. 좀비 레이드: 폐허 도시 =======================
+// 들어갈 수 있는 건물: 문/창문 구멍이 뚫린 벽 + 지붕 + 겉모습용 위층
+// doors: { n: [중앙 기준 오프셋...], s, w, e }, inner: { axis: 'x'|'z', at, door } 내부 칸막이
+function house(cx, cz, w, d, h, color, doors = {}, upper = 0, inner = null) {
+  const t = 0.4, out = [];
+  const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
+  const seg = (axis, fixed, a, b, y0, y1, c = color) => {
+    if (b - a < 0.05 || y1 - y0 < 0.05) return;
+    if (axis === 'x') out.push([(a + b) / 2, y0, fixed, b - a, y1 - y0, t, 'concrete', c]);
+    else out.push([fixed, y0, (a + b) / 2, t, y1 - y0, b - a, 'concrete', c]);
+  };
+  const wall = (side, axis, fixed, a0, a1) => {
+    const mid = (a0 + a1) / 2, ops = [];
+    for (const off of doors[side] || []) ops.push({ c: mid + off, w: 2.2, door: true });
+    for (let c = a0 + 2.6; c < a1 - 2; c += 4.6) if (!ops.some((o) => Math.abs(o.c - c) < 2.8)) ops.push({ c, w: 1.6, door: false });
+    ops.sort((p, q) => p.c - q.c);
+    let cur = a0;
+    for (const o of ops) {
+      const s0 = o.c - o.w / 2, s1 = o.c + o.w / 2;
+      seg(axis, fixed, cur, s0, 0, h);
+      if (o.door) seg(axis, fixed, s0, s1, 2.4, h);
+      else { seg(axis, fixed, s0, s1, 0, 1.0); seg(axis, fixed, s0, s1, 2.0, h); }
+      cur = s1;
+    }
+    seg(axis, fixed, cur, a1, 0, h);
+  };
+  wall('n', 'x', z0, x0 - t / 2, x1 + t / 2);
+  wall('s', 'x', z1, x0 - t / 2, x1 + t / 2);
+  wall('w', 'z', x0, z0 + t / 2, z1 - t / 2);
+  wall('e', 'z', x1, z0 + t / 2, z1 - t / 2);
+  if (inner) {
+    const fixed = (inner.axis === 'z' ? cx : cz) + inner.at;
+    const a0 = inner.axis === 'z' ? z0 + t / 2 : x0 + t / 2, a1 = inner.axis === 'z' ? z1 - t / 2 : x1 - t / 2;
+    const dc = (inner.axis === 'z' ? cz : cx) + inner.door;
+    seg(inner.axis, fixed, a0, dc - 1.1, 0, h, 0x8a857c);
+    seg(inner.axis, fixed, dc - 1.1, dc + 1.1, 2.4, h, 0x8a857c);
+    seg(inner.axis, fixed, dc + 1.1, a1, 0, h, 0x8a857c);
+  }
+  out.push([cx, h, cz, w + t, 0.3, d + t, 'concrete', 0x5c5a56]);
+  if (upper > 0) out.push([cx, h + 0.3, cz, w + t, upper, d + t, 'building', color]);
+  return out;
+}
+const R1 = 0x8c8478, R2 = 0x75808a, R3 = 0x93806b, WOOD = 0x8a6a45, JB = 0xb9b4a8;
+const raidCenter = [
+  [0, 0, 0, 1.4, 1.0, 1.4, 'wood', 0x7a5a30], // 보급 상자
+];
+const raidHalf = [
+  // 건물 (모두 들어갈 수 있음)
+  ...house(-44, -22, 16, 14, 3.4, R1, { e: [0], s: [-3] }, 6, { axis: 'z', at: 0, door: 3 }),
+  ...house(-30, -27, 8, 8, 3.4, R2, { n: [0], e: [0] }, 3),
+  ...house(-42, 20, 18, 12, 3.4, R3, { n: [-4, 4], s: [0], e: [0] }, 9, { axis: 'z', at: -2, door: -2 }),
+  ...house(-27.5, 29, 7, 8, 3.4, R1, { w: [0], s: [0] }, 4),
+  ...house(-10.5, -20, 12, 16, 3.4, R2, { n: [0], s: [2], w: [3] }, 5, { axis: 'x', at: 0, door: -2 }),
+  ...house(-10.5, 21, 12, 12, 3.4, R3, { s: [0], e: [0], n: [-3] }, 7),
+  // 건물 안 가구 (엄폐물)
+  [-48, 0, -25, 2, 0.9, 1.2, 'wood', WOOD], [-40, 0, -28, 3, 2, 0.6, 'wood', WOOD], [-47, 0, -18, 1.2, 1.2, 1.2, 'wood', 0xb08550],
+  [-46, 0, 18, 2, 0.9, 1.2, 'wood', WOOD], [-37, 0, 23, 0.6, 2, 3, 'wood', WOOD], [-49, 0, 24, 1.2, 1.2, 1.2, 'wood', 0xb08550],
+  [-13, 0, -24, 2, 0.9, 1.2, 'wood', WOOD], [-7, 0, -16, 1.2, 1.2, 1.2, 'wood', 0xb08550],
+  [-13, 0, 24, 2, 0.9, 1.2, 'wood', WOOD], [-7, 0, 18, 0.6, 2, 3, 'wood', WOOD],
+  [-30, 0, -28.5, 2, 0.9, 1, 'wood', WOOD],
+  // 버려진 차량
+  ...car(-40, -8, 0x6a2a2a), ...car(-12, -7, 0x3a4a5a), ...car(-21, -14, 0x555555, true), ...car(-21, 17, 0x4a5a3a, true), ...car(-33, 8, 0x8a8a8a),
+  [-38, 0, -1.5, 9, 2.8, 2.4, 'car', 0xb08a30],
+  // 바리케이드, 쓰레기통, 잔해
+  [-27, 0, 2, 3, 1.1, 0.6, 'concrete', JB], [-14, 0, 6, 0.6, 1.1, 3, 'concrete', JB], [-48, 0, 6, 3, 1.1, 0.6, 'concrete', JB],
+  [-34, 0, -12.5, 2, 1.4, 1.2, 'metal', 0x2f5a3a], [-38, 0, 11.5, 2, 1.4, 1.2, 'metal', 0x2f5a3a], [-16, 0, 12, 2, 1.4, 1.2, 'metal', 0x5a3a2a],
+  [-26, 0, -17, 1.2, 1.2, 1.2, 'wood', 0xb08550], [-15, 0, 9, 1.2, 1.2, 1.2, 'wood', 0xb08550], [-50, 0, -9, 1.2, 1.2, 1.2, 'wood', 0xb08550],
+  [-26, 0, -6, 0.9, 1.2, 0.9, 'barrel', 0x8a3a2f], [-7, 0, 9, 0.9, 1.2, 0.9, 'barrel', 0x2f5f8a],
+  // 광장 방어선 (모래주머니)
+  [-6, 0, -2.5, 0.9, 1.0, 3, 'sand', 0xc2ae7e], [-6, 0, 2.5, 0.9, 1.0, 3, 'sand', 0xc2ae7e],
+  [-2.5, 0, -6, 3, 1.0, 0.9, 'sand', 0xc2ae7e], [2.5, 0, -6, 3, 1.0, 0.9, 'sand', 0xc2ae7e],
+  // 가로등
+  [-21, 0, -5, 0.25, 4.5, 0.25, 'metal', 0x444444], [-34, 0, 5, 0.25, 4.5, 0.25, 'metal', 0x444444], [-8, 0, -5, 0.25, 4.5, 0.25, 'metal', 0x444444],
+];
+// 좀비가 나오는 곳 (골목, 맵 가장자리, 건물 안)
+const zHalf = [[-53, -33], [-53, 0], [-53, 33], [-21, -34], [-21, 34], [-48, -22], [-38, 20], [-10.5, -24], [-10.5, 21],
+  [-30, -10], [-30, 11], [-28, -27], [-27.5, 29], [-54, -15], [-54, 15]];
+export const ZOMBIE_SPAWNS = [...zHalf, ...zHalf.map(([x, z]) => [-x, -z])];
+
 // ======================= 맵 목록 =======================
 export const MAPS = [
   {
@@ -221,7 +300,12 @@ export const MAPS = [
     name: '도시', sky: 0xb7bcc4, fog: [40, 140], hemi: [0xeef0f5, 0x5a5a5a], ground: 'asphalt',
     boxes: [...perimeter('building', 0x8d8a86, 9), ...sym(cityCenter, cityHalf)], ramps: symR(cityRamps),
   },
+  {
+    name: '폐허 도시', raid: true, sky: 0x4d535c, fog: [18, 75], hemi: [0xb8c0cc, 0x3a3630], ground: 'asphalt',
+    boxes: [...perimeter('building', 0x6d6a66, 10), ...sym(raidCenter, raidHalf)], ramps: [],
+  },
 ];
+export const TDM_MAPS = 3; // 팀 데스매치에서 돌아가는 맵 개수 (항구, 숲, 도시)
 
 // 덤불은 통과 가능 (총알·이동 모두)
 export const isSolid = (kind) => kind !== 'bush';

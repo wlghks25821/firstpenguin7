@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
-import { MAPS, isSolid, rampHeightIn, HALF_X, HALF_Z } from './map.js?v=9';
-import { Room } from './room.js?v=9';
+import { MAPS, isSolid, rampHeightIn, HALF_X, HALF_Z } from './map.js?v=10';
+import { Room } from './room.js?v=10';
 window.__fp7Loaded = true;
 
 // 사지방처럼 저장소가 막힌 브라우저에서도 멈추지 않게
@@ -15,13 +15,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // ================= 설정 =================
 const WEAP = {
   rifle:  { name: 'AR-7 돌격소총', auto: true,  interval: 0.1,  mag: 30, reserve: 150, reload: 2.1, spread: 0.006, move: 0.035, air: 0.08, recoil: 0.011, fov: 50, pitch: 1.0, adsMul: 0.35 },
+  shotgun:{ name: 'SG-12 산탄총',  auto: false, interval: 0.85, mag: 6,  reserve: 36,  reload: 2.6, spread: 0.065, move: 0.02,  air: 0.03, recoil: 0.045, fov: 62, pitch: 0.75, adsMul: 0.75, pellets: 8 },
   sniper: { name: 'SR-9 저격총',   auto: false, interval: 1.2,  mag: 5,  reserve: 25,  reload: 2.8, spread: 0.05,  move: 0.08,  air: 0.15, recoil: 0.05,  fov: 22, pitch: 0.7, adsMul: 0, scope: true },
   pistol: { name: 'P-9 권총',      auto: false, interval: 0.18, mag: 12, reserve: 60,  reload: 1.4, spread: 0.005, move: 0.02,  air: 0.05, recoil: 0.025, fov: 62, pitch: 1.35, adsMul: 0.35 },
   knife:  { name: '컴뱃 나이프',   melee: true, auto: false, interval: 0.5, mag: 0, reserve: 0, reload: 1, spread: 0, move: 0, air: 0, recoil: 0, fov: 75, pitch: 1, adsMul: 1 },
 };
 const BASE_FOV = 75, GRAV = 20, JUMP = 7.5;
 const EYE = 1.6, EYE_C = 1.1, H = 1.75, H_C = 1.2, R = 0.3;
-const SHORT_NAME = { rifle: 'AR-7', sniper: 'SR-9', pistol: 'P-9', knife: '칼', nade: '수류탄' };
+const SHORT_NAME = { rifle: 'AR-7', shotgun: 'SG-12', sniper: 'SR-9', pistol: 'P-9', knife: '칼', nade: '수류탄', zombie: '물어뜯기' };
 const NADES_PER_LIFE = 2, NADE_FUSE = 2.5, NADE_RADIUS = 7;
 const TEAM_NAME = { red: '레드팀', blue: '블루팀' };
 
@@ -192,7 +193,7 @@ function loadMap(i) {
   solids.push(ground);
   ground.userData.kind = 'ground';
   curRamps = M.ramps;
-  $('mapTxt').textContent = M.name;
+  if ($('mapTxt')) $('mapTxt').textContent = M.name;
   scene.background = new THREE.Color(M.sky);
   scene.fog = new THREE.Fog(M.sky, M.fog[0], M.fog[1]);
   hemi.color.setHex(M.hemi[0]); hemi.groundColor.setHex(M.hemi[1]);
@@ -300,6 +301,15 @@ const muzzleKnife = new THREE.Object3D(); muzzleKnife.position.set(0, 0, -0.28);
 vm.add(knifeVM);
 let swingT = 0;
 
+const gunShotgun = new THREE.Group();
+part(gunShotgun, 0.075, 0.1, 0.4, 0, 0, -0.02, mGun);
+part(gunShotgun, 0.045, 0.045, 0.5, 0, 0.025, -0.45, mGun);
+part(gunShotgun, 0.04, 0.04, 0.42, 0, -0.025, -0.42, mGun);
+part(gunShotgun, 0.065, 0.065, 0.16, 0, -0.03, -0.4, new THREE.MeshLambertMaterial({ color: 0x6b4a2e }));
+part(gunShotgun, 0.06, 0.12, 0.28, 0, -0.05, 0.28, new THREE.MeshLambertMaterial({ color: 0x6b4a2e }));
+const muzzleShotgun = new THREE.Object3D(); muzzleShotgun.position.set(0, 0.025, -0.72); gunShotgun.add(muzzleShotgun);
+vm.add(gunShotgun);
+
 const gunPistol = new THREE.Group();
 part(gunPistol, 0.05, 0.06, 0.24, 0, 0, -0.06, mGun);
 part(gunPistol, 0.045, 0.13, 0.06, 0, -0.08, 0.03, mGun2);
@@ -363,7 +373,8 @@ let scores = { red: 0, blue: 0 };
 const me = {
   pos: new THREE.Vector3(-50, 0, 0), vel: new THREE.Vector3(), yaw: 0, pitch: 0,
   onGround: false, crouch: false, eye: EYE, hp: 100, alive: false,
-  weapon: 'rifle', ammo: { rifle: 30, sniper: 5, pistol: 12 }, reserve: { rifle: 150, sniper: 25, pistol: 60 },
+  weapon: 'rifle', ammo: { rifle: 30, shotgun: 6, sniper: 5, pistol: 12 }, reserve: { rifle: 150, shotgun: 36, sniper: 25, pistol: 60 },
+  maxHp: 100,
   primary: 'rifle', engaged: false, nades: NADES_PER_LIFE, nadeCool: 0,
   cool: 0, reloading: 0, ads: false, bloom: 0, deathT: 0,
 };
@@ -639,6 +650,18 @@ function startAmbient(i) {
       tone({ vol: 0.12, dur: 2.2, f0: 110, f1: 108, type: 'sawtooth', out });
       tone({ vol: 0.08, dur: 2.2, f0: 138, f1: 136, type: 'sawtooth', out });
     });
+  } else if (i === 3) {
+    // 좀비 레이드: 음산한 바람 + 낮은 웅웅거림 + 멀리서 들리는 좀비 울음
+    ambLoop('bandpass', 350, 0.8, 0.14, 0.06, 0.1, 0.04);
+    ambLoop('lowpass', 90, 0.7, 0.18);
+    ambEvery(token, 4, 10, () => {
+      const out = ambOut(rp(), 900), base = 70 + Math.random() * 50;
+      tone({ vol: 0.06, dur: 1.6, f0: base * 1.3, f1: base, type: 'sawtooth', out });
+    });
+    ambEvery(token, 15, 35, () => { // 멀리서 유리 깨지는 소리
+      const out = ambOut(rp(), 6000);
+      for (let k = 0; k < 6; k++) tone({ vol: 0.025, dur: 0.15, f0: 3000 + Math.random() * 3000, type: 'triangle', delay: k * 0.04, out });
+    });
   } else if (i === 1) {
     // 숲: 바람 + 나뭇잎 + 새소리
     ambLoop('bandpass', 500, 0.6, 0.12, 0.07, 0.08, 0.05);
@@ -735,7 +758,7 @@ function setNetStatus(text) {
   if (el) el.textContent = text ? ' · ' + text : '';
 }
 
-function createRoom(name, tries = 0) {
+function createRoom(name, tries = 0, mode = chosenMode) {
   if (typeof Peer === 'undefined') return failConnect('네트워크 모듈을 불러오지 못했어요. 새로고침 해보세요.');
   connecting = true;
   $('err').textContent = '방 만드는 중...';
@@ -749,7 +772,7 @@ function createRoom(name, tries = 0) {
   myPeer.on('open', () => {
     setNetStatus('');
     if (room) return; // 재연결된 경우: 방은 그대로 유지
-    room = new Room(code);
+    room = new Room(code, mode);
     // 방장 자신은 네트워크 없이 바로 연결 (비동기로 처리해서 순서 꼬임 방지)
     const local = room.join({ send: (o) => queueMicrotask(() => handle(o)) }, name);
     sendFn = (o) => room.message(local, o);
@@ -775,7 +798,7 @@ function createRoom(name, tries = 0) {
   myPeer.on('disconnected', () => { if (room) setTimeout(tryReconnect, 500); });
   myPeer.on('error', (err) => {
     if (room) { console.warn('peer error', err.type); return; } // 게임 중 오류는 감시 타이머가 복구
-    if (err.type === 'unavailable-id' && tries < 3) { myPeer.destroy(); return createRoom(name, tries + 1); }
+    if (err.type === 'unavailable-id' && tries < 3) { myPeer.destroy(); return createRoom(name, tries + 1, mode); }
     failConnect('연결 실패: ' + (err.type === 'network' || err.type === 'server-error' ? '중계 서버에 접속할 수 없어요. 인터넷을 확인하세요.' : err.message));
   });
 }
@@ -825,12 +848,19 @@ function handle(m) {
     case 'welcome':
       myId = m.id; myTeam = m.team; roomCode = m.code; winScore = m.win || 30; inGame = true;
       if ((m.map || 0) !== mapIndex) loadMap(m.map || 0);
+      gameMode = m.mode || 'tdm'; me.maxHp = m.maxHp || 100;
+      if (gameMode === 'raid') {
+        $('scorebar').innerHTML = '<span>좀비 처치 <b id="rKills" class="red">0</b></span><span>보스까지 <b id="rBoss">20</b></span><span>남은 좀비 <b id="rAlive">0</b></span>';
+        $('teamTxt').innerHTML = '<span class="red">좀비 레이드</span>';
+        $('sbRedTitle').textContent = '레이드 대원';
+        $('sbBlueCol').style.display = 'none';
+      }
       $('menu').style.display = 'none';
       $('hud').style.display = 'block';
       $('codeTxt').textContent = roomCode;
       $('pauseCode').textContent = roomCode;
-      $('goal').textContent = '목표 ' + winScore;
-      $('teamTxt').innerHTML = `<span class="${myTeam}">${TEAM_NAME[myTeam]}</span>`;
+      if (gameMode !== 'raid') $('goal').textContent = '목표 ' + winScore;
+      if (gameMode !== 'raid') $('teamTxt').innerHTML = `<span class="${myTeam}">${TEAM_NAME[myTeam]}</span>`;
       history.replaceState(null, '', '?room=' + roomCode + (_qp.get('peerhost') ? '&peerhost=' + _qp.get('peerhost') + '&peerport=' + _qp.get('peerport') : ''));
       updatePause();
       break;
@@ -855,6 +885,13 @@ function handle(m) {
       updateScores();
       break;
     case 'snap':
+      if (m.z) updateZombies(0, m.z);
+      if (m.ri) {
+        $('rKills').textContent = m.ri[0]; $('rBoss').textContent = m.ri[1]; $('rAlive').textContent = m.ri[2];
+        const bb = $('bossbar');
+        bb.style.display = bossHp >= 0 ? 'block' : 'none';
+        if (bossHp >= 0) $('bossfill').style.width = bossHp + '%';
+      }
       for (const [id, x, y, z, yaw, pitch, c, alive, hp] of m.p) {
         if (id === myId) {
           if (hp < me.hp && me.alive) hurtFlash();
@@ -869,8 +906,8 @@ function handle(m) {
       break;
     case 'spawn':
       me.pos.set(m.x, m.y, m.z); me.vel.set(0, 0, 0); me.yaw = m.yaw; me.pitch = 0;
-      me.alive = true; me.hp = 100; me.crouch = false; me.eye = EYE;
-      me.primary = chosenPrimary; me.engaged = false; me.nades = NADES_PER_LIFE;
+      me.alive = true; me.hp = m.hp || 100; me.crouch = false; me.eye = EYE;
+      me.primary = chosenPrimary; me.engaged = false; me.nades = m.n ?? NADES_PER_LIFE; me.maxHp = m.hp || me.maxHp;
       for (const k in WEAP) { me.ammo[k] = WEAP[k].mag; me.reserve[k] = WEAP[k].reserve; }
       me.reloading = 0; me.weapon = me.primary;
       $('dead').style.display = 'none';
@@ -895,6 +932,51 @@ function handle(m) {
       if (!roundOver) { b.style.display = 'block'; setTimeout(() => { if (!roundOver) b.style.display = 'none'; }, 2500); }
       break;
     }
+    case 'nades':
+      if (m.n > me.nades) toast('수류탄 +1');
+      me.nades = m.n;
+      break;
+    case 'zdie': {
+      const z = zombies.get(m.id);
+      if (z) { z.dying = 0.001; sfxGroan(z, 0.6); }
+      if (m.by === myId) { toast(m.boss ? '보스 좀비 처치!' : m.head ? '헤드샷!' : '좀비 처치'); beep(m.boss ? 660 : 880, 0.06, 0.1, 'square'); }
+      if (m.boss) {
+        const killer = roster.get(m.by);
+        addChat(`${esc(killer ? killer.name : '?')} 님이 보스 좀비를 쓰러뜨렸어요!`, 'sys');
+      }
+      break;
+    }
+    case 'zatk': {
+      const z = zombies.get(m.id);
+      if (z && actx) {
+        const sp = spatial(z.root.position), out = outNode(sp.pan, 0.1, sp.lp);
+        noiseHit({ vol: 0.3 * sp.vol, dur: 0.15, type: 'bandpass', f0: 600, q: 1.5, out });
+        tone({ vol: 0.12 * sp.vol, dur: 0.25, f0: z.boss ? 90 : 160, f1: z.boss ? 60 : 110, type: 'sawtooth', out });
+      }
+      if (z) z.arms.rotation.x = -0.6, setTimeout(() => z.arms && (z.arms.rotation.x = 0), 200);
+      break;
+    }
+    case 'boss': {
+      const b = $('banner');
+      b.innerHTML = '<span class="red">보스 좀비 등장!</span><small>모두 힘을 합쳐 쓰러뜨리세요</small>';
+      b.style.display = 'block';
+      setTimeout(() => { if (!roundOver) b.style.display = 'none'; }, 3000);
+      if (actx) { tone({ vol: 0.35, dur: 1.8, f0: 70, f1: 40, type: 'sawtooth' }); noiseHit({ vol: 0.25, dur: 1.5, type: 'lowpass', f0: 600, f1: 100 }); }
+      shake = Math.max(shake, 0.4);
+      break;
+    }
+    case 'raid': {
+      const b = $('banner');
+      if (m.state === 'fail') {
+        roundOver = true; mouseDown = false;
+        b.innerHTML = `<span class="red">레이드 실패</span><small>모두 쓰러졌어요 · 좀비 ${m.kills}마리 처치 · 7초 후 다시 시작</small>`;
+        b.style.display = 'block'; $('scoreboard').style.display = 'block';
+      } else {
+        roundOver = false; b.style.display = 'none'; $('scoreboard').style.display = 'none';
+        clearZombies(); toast('레이드 재시작!');
+      }
+      break;
+    }
     case 'nade':
       spawnNade(m.id + '-' + m.n, m.o, m.v, false);
       break;
@@ -906,7 +988,7 @@ function handle(m) {
       hurtFlash();
       break;
     case 'kill': {
-      const k = roster.get(m.k), v = roster.get(m.v);
+      const k = m.k === 'Z' ? { name: '좀비', team: 'red' } : m.k === 'B' ? { name: '보스 좀비', team: 'red' } : roster.get(m.k), v = roster.get(m.v);
       const wn = SHORT_NAME[m.w] || '?';
       const d = document.createElement('div');
       if (m.k === myId || m.v === myId) d.className = 'mine';
@@ -949,12 +1031,21 @@ function handle(m) {
 }
 
 function updateScores() {
-  $('scRed').textContent = scores.red; $('scBlue').textContent = scores.blue;
-  $('sbRed').textContent = scores.red; $('sbBlue').textContent = scores.blue;
+  const raid = gameMode === 'raid';
+  if (!raid) {
+    $('scRed').textContent = scores.red; $('scBlue').textContent = scores.blue;
+    $('sbRed').textContent = scores.red; $('sbBlue').textContent = scores.blue;
+  }
+  const row = (p) => `<tr class="${p.id === myId ? 'me' : ''}"><td>${esc(p.name)}</td><td>${p.k}</td><td>${p.d}</td></tr>`;
+  if (raid) {
+    const list = [...roster.values()].sort((a, b) => b.k - a.k);
+    $('sbRedBody').innerHTML = list.map(row).join('');
+    $('sbRed').textContent = list.reduce((n, p) => n + p.k, 0) + '마리';
+    return;
+  }
   for (const team of ['red', 'blue']) {
     const list = [...roster.values()].filter((p) => p.team === team).sort((a, b) => b.k - a.k || a.d - b.d);
-    $(team === 'red' ? 'sbRedBody' : 'sbBlueBody').innerHTML = list
-      .map((p) => `<tr class="${p.id === myId ? 'me' : ''}"><td>${esc(p.name)}</td><td>${p.k}</td><td>${p.d}</td></tr>`).join('');
+    $(team === 'red' ? 'sbRedBody' : 'sbBlueBody').innerHTML = list.map(row).join('');
   }
 }
 
@@ -990,6 +1081,7 @@ const ray = new THREE.Raycaster();
 function hitTargets() {
   const list = solids.slice();
   for (const av of avatars.values()) if (av.alive) list.push(...av.parts);
+  for (const z of zombies.values()) if (!z.dying) list.push(...z.parts);
   return list;
 }
 function stab() {
@@ -1011,6 +1103,8 @@ function stab() {
   if (ud.pid) {
     const target = roster.get(ud.pid);
     if (target && target.team !== myTeam) { send({ t: 'stab', id: ud.pid, part: ud.part }); hitMarker(ud.part === 'head'); }
+  } else if (ud.zid) {
+    send({ t: 'stab', z: 1, id: ud.zid, part: ud.part }); hitMarker(ud.part === 'head'); zombieBlood(hit.point);
   } else beep(1500, 0.03, 0.06, 'square');
 }
 function tryFire() {
@@ -1031,40 +1125,141 @@ function fire() {
   spread += me.bloom;
   me.bloom = Math.min(me.bloom + W.recoil * 0.35, 0.04);
 
-  const dir = new THREE.Vector3();
-  camera.getWorldDirection(dir);
-  dir.x += (Math.random() - 0.5) * 2 * spread;
-  dir.y += (Math.random() - 0.5) * 2 * spread;
-  dir.z += (Math.random() - 0.5) * 2 * spread;
-  dir.normalize();
-  ray.set(camera.position, dir); ray.far = 250;
   camera.updateMatrixWorld();
-  const hit = ray.intersectObjects(hitTargets(), false)[0];
-  const end = hit ? hit.point.clone() : camera.position.clone().addScaledVector(dir, 250);
-
+  const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
   // 총구 위치 (월드 기준 근사값)
   const muzzle = camera.position.clone()
     .add(new THREE.Vector3(me.ads ? 0 : 0.18, me.ads ? -0.08 : -0.15, -0.6).applyQuaternion(camera.quaternion));
+  const targets = hitTargets();
+  const pellets = W.pellets || 1;
+  const results = [];
+  for (let i = 0; i < pellets; i++) {
+    const dir = fwd.clone();
+    dir.x += (Math.random() - 0.5) * 2 * spread;
+    dir.y += (Math.random() - 0.5) * 2 * spread;
+    dir.z += (Math.random() - 0.5) * 2 * spread;
+    dir.normalize();
+    ray.set(camera.position, dir); ray.far = 250;
+    const hit = ray.intersectObjects(targets, false)[0];
+    results.push({ hit, end: hit ? hit.point.clone() : camera.position.clone().addScaledVector(dir, 250) });
+  }
+  const end = results[0].end;
   send({ t: 'shot', o: [muzzle.x, muzzle.y, muzzle.z].map((v) => +v.toFixed(2)), e: [end.x, end.y, end.z].map((v) => +v.toFixed(2)), w });
-  if (hit) {
+  let hitAny = false, hitHead = false, holesLeft = 4;
+  for (const { hit } of results) {
+    if (!hit) continue;
     const ud = hit.object.userData;
     if (ud.pid) {
       const target = roster.get(ud.pid);
-      if (target && target.team !== myTeam) { send({ t: 'hit', id: ud.pid, part: ud.part, w }); hitMarker(ud.part === 'head'); }
-    } else if (hit.face) {
+      if (target && target.team !== myTeam) { send({ t: 'hit', id: ud.pid, part: ud.part, w }); hitAny = true; hitHead ||= ud.part === 'head'; }
+    } else if (ud.zid) {
+      send({ t: 'zhit', id: ud.zid, part: ud.part, w }); hitAny = true; hitHead ||= ud.part === 'head';
+      zombieBlood(hit.point);
+    } else if (hit.face && holesLeft-- > 0) {
       bulletHole(hit.point, hit.face.normal.clone().transformDirection(hit.object.matrixWorld));
       sfxImpact(hit.object.userData.kind || 'ground', hit.point);
     }
   }
-  tracer(muzzle, end);
+  if (hitAny) hitMarker(hitHead);
+  for (let i = 0; i < Math.min(3, results.length); i++) tracer(muzzle, results[i].end);
   flashMesh.visible = true; flashMesh.rotation.z = Math.random() * Math.PI;
   flashLight.position.copy(muzzle); flashLight.intensity = 8;
   setTimeout(() => (flashMesh.visible = false), 40);
-  sfxShot(1, W.pitch);
+  sfxShot(W.pellets ? 1.3 : 1, W.pitch);
+  if (W.pellets) noiseHit && actx && noiseHit({ vol: 0.2, dur: 0.15, type: 'bandpass', f0: 1200, q: 2, delay: 0.35 }); // 펌프 소리
   sfxShell();
   me.pitch = clamp(me.pitch + W.recoil * (0.8 + Math.random() * 0.4), -1.55, 1.55);
   me.yaw += (Math.random() - 0.5) * W.recoil * 0.6;
   kick = 1;
+}
+
+// ================= 좀비 =================
+const zombies = new Map(); // id -> 좀비 모델
+let gameMode = 'tdm', bossHp = -1;
+const zSkin = new THREE.MeshLambertMaterial({ color: 0x7d9a6a });
+const zPants = new THREE.MeshLambertMaterial({ color: 0x3b3f4a });
+const zShirts = [0x6b5a4a, 0x4a5a6b, 0x7a4a4a, 0x5a6b4a].map((c) => new THREE.MeshLambertMaterial({ color: c }));
+const zBossSkin = new THREE.MeshLambertMaterial({ color: 0x8a4a3a });
+const zEye = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
+function makeZombie(id, boss) {
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  const parts = [];
+  const add = (parent, w, h, d, x, y, z, m, part, off = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d); if (off) g.translate(0, off, 0);
+    const p = new THREE.Mesh(g, m); p.position.set(x, y, z); parent.add(p);
+    if (part) { p.userData.zid = id; p.userData.part = part; parts.push(p); }
+    return p;
+  };
+  const skin = boss ? zBossSkin : zSkin;
+  const legL = add(body, 0.22, 0.8, 0.26, -0.13, 0.8, 0, zPants, 'body', -0.4);
+  const legR = add(body, 0.22, 0.8, 0.26, 0.13, 0.8, 0, zPants, 'body', -0.4);
+  add(body, 0.6, 0.72, 0.36, 0, 1.16, 0, boss ? zBossSkin : zShirts[id % 4], 'body');
+  const head = add(body, 0.34, 0.34, 0.34, 0, 1.72, -0.05, skin, 'head');
+  const arms = add(body, 0.74, 0.14, 0.7, 0, 1.38, -0.35, skin, 'body');
+  if (boss) { add(head, 0.07, 0.05, 0.02, -0.08, 0.03, -0.18, zEye); add(head, 0.07, 0.05, 0.02, 0.08, 0.03, -0.18, zEye); }
+  if (boss) root.scale.setScalar(1.8);
+  scene.add(root);
+  return { root, body, parts, legL, legR, arms, head, boss, tx: 0, tz: 0, tyaw: 0, walk: 0, speed: 0, fresh: true, dying: 0, groanT: 2 + Math.random() * 6 };
+}
+function removeZombie(id) {
+  const z = zombies.get(id);
+  if (!z) return;
+  scene.remove(z.root);
+  z.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  zombies.delete(id);
+}
+function clearZombies() { for (const id of [...zombies.keys()]) removeZombie(id); }
+function zombieBlood(p) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), new THREE.MeshBasicMaterial({ color: 0x5a0a0a, transparent: true }));
+  m.position.copy(p);
+  addEffect(m, 0.3, (e, k) => { e.obj.scale.setScalar(1 + (1 - k) * 3); e.obj.material.opacity = k; });
+}
+function sfxGroan(z, loud = 1) {
+  if (!actx) return;
+  const sp = spatial(z.root.position);
+  if (sp.d > 30) return;
+  const out = outNode(sp.pan, 0.25, sp.lp), v = sp.vol * loud, base = z.boss ? 55 : 85 + Math.random() * 40;
+  tone({ vol: 0.12 * v, dur: z.boss ? 1.4 : 0.9, f0: base * 1.3, f1: base, type: 'sawtooth', out });
+  noiseHit({ vol: 0.08 * v, dur: z.boss ? 1.2 : 0.7, type: 'bandpass', f0: base * 6, f1: base * 3, q: 3, out });
+}
+function updateZombies(dt, list) {
+  if (list) {
+    const seen = new Set();
+    let boss = -1;
+    for (const [id, x, zz, yaw, isBoss, hp, spd] of list) {
+      seen.add(id);
+      let z = zombies.get(id);
+      if (!z) { z = makeZombie(id, !!isBoss); zombies.set(id, z); }
+      z.tx = x; z.tz = zz; z.tyaw = yaw; z.speed = spd;
+      if (z.fresh) { z.root.position.set(x, 0, zz); z.body.rotation.y = yaw; z.fresh = false; }
+      if (isBoss) boss = Math.max(boss, hp);
+    }
+    for (const [id, z] of zombies) if (!seen.has(id) && !z.dying) removeZombie(id);
+    bossHp = boss;
+    return;
+  }
+  const k = 1 - Math.exp(-12 * dt);
+  for (const [id, z] of zombies) {
+    if (z.dying) {
+      z.dying += dt;
+      z.root.rotation.x += (Math.PI / 2 - z.root.rotation.x) * Math.min(1, dt * 5);
+      z.root.position.y = Math.max(-0.2, z.root.position.y - dt * 0.1);
+      if (z.dying > 2) removeZombie(id);
+      continue;
+    }
+    z.root.position.x += (z.tx - z.root.position.x) * k;
+    z.root.position.z += (z.tz - z.root.position.z) * k;
+    let dy = z.tyaw - z.body.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    z.body.rotation.y += dy * k;
+    z.walk += dt * z.speed * 2.5;
+    const sw = z.speed > 0.3 ? Math.sin(z.walk) * 0.5 : 0;
+    z.legL.rotation.x = sw; z.legR.rotation.x = -sw;
+    z.arms.position.y = 1.38 + Math.sin(z.walk * 0.5) * 0.04;
+    z.body.rotation.z = Math.sin(z.walk * 0.5) * 0.06;
+    z.groanT -= dt;
+    if (z.groanT <= 0) { z.groanT = 3 + Math.random() * 6; sfxGroan(z); }
+  }
 }
 
 // ================= 수류탄 =================
@@ -1306,6 +1501,7 @@ function loop() {
     gunSniper.visible = me.weapon === 'sniper' && me.alive;
     gunPistol.visible = me.weapon === 'pistol' && me.alive;
     knifeVM.visible = me.weapon === 'knife' && me.alive;
+    gunShotgun.visible = me.weapon === 'shotgun' && me.alive;
     const scoped = !!W.scope && adsT > 0.85 && me.alive;
     $('scope').style.display = scoped ? 'block' : 'none';
     const speed = hsp();
@@ -1313,9 +1509,9 @@ function loop() {
     const bob = me.onGround ? Math.min(speed / 5, 1) * (1 - adsT * 0.85) : 0;
     kick = Math.max(0, kick - dt * 12);
     switchT = Math.max(0, switchT - dt * 3);
-    const hip = { rifle: [0.2, -0.2, -0.35], sniper: [0.2, -0.2, -0.38], pistol: [0.18, -0.17, -0.38], knife: [0.2, -0.2, -0.32] }[me.weapon];
+    const hip = { shotgun: [0.2, -0.2, -0.36], rifle: [0.2, -0.2, -0.35], sniper: [0.2, -0.2, -0.38], pistol: [0.18, -0.17, -0.38], knife: [0.2, -0.2, -0.32] }[me.weapon];
     // 조준 시 총을 화면 중앙 아래로 내려서 적이 가려지지 않게 함
-    const aim = { rifle: [0.03, -0.15, -0.34], sniper: [0, -0.1, -0.3], pistol: [0.02, -0.12, -0.34], knife: [0.2, -0.2, -0.32] }[me.weapon];
+    const aim = { shotgun: [0.03, -0.15, -0.34], rifle: [0.03, -0.15, -0.34], sniper: [0, -0.1, -0.3], pistol: [0.02, -0.12, -0.34], knife: [0.2, -0.2, -0.32] }[me.weapon];
     vm.position.set(
       hip[0] + (aim[0] - hip[0]) * adsT + Math.sin(bobT) * 0.012 * bob,
       hip[1] + (aim[1] - hip[1]) * adsT + Math.abs(Math.cos(bobT)) * 0.012 * bob - switchT * 0.25,
@@ -1330,12 +1526,13 @@ function loop() {
       vm.rotation.set(-0.3 - sw * 0.6, 0.4 + sw * 0.9, -0.5 + sw * 1.2);
       vm.position.x -= sw * 0.15; vm.position.z -= sw * 0.12;
     }
-    const mz = { rifle: muzzleRifle, sniper: muzzleSniper, pistol: muzzlePistol, knife: muzzleKnife }[me.weapon];
+    const mz = { shotgun: muzzleShotgun, rifle: muzzleRifle, sniper: muzzleSniper, pistol: muzzlePistol, knife: muzzleKnife }[me.weapon];
     vm.updateMatrixWorld();
     mz.getWorldPosition(flashMesh.position);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 150);
 
     updateAvatars(dt);
+    updateZombies(dt);
     updateNades(dt);
     me.nadeCool -= dt;
 
@@ -1349,8 +1546,9 @@ function loop() {
     // HUD
     $('hpTxt').textContent = me.hp;
     const hpf = $('hpfill');
-    hpf.style.width = me.hp + '%';
-    hpf.style.background = me.hp > 50 ? '#6be36b' : me.hp > 25 ? '#f2c14e' : '#ff5c5c';
+    const hpPct = Math.max(0, me.hp / me.maxHp * 100);
+    hpf.style.width = hpPct + '%';
+    hpf.style.background = hpPct > 50 ? '#6be36b' : hpPct > 25 ? '#f2c14e' : '#ff5c5c';
     $('ammoTxt').textContent = W.melee ? '∞' : me.ammo[me.weapon];
     $('resTxt').textContent = W.melee ? '-' : me.reserve[me.weapon];
     $('wname').textContent = W.name;
@@ -1420,13 +1618,14 @@ codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').
 nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') (codeIn.value ? $('btnJoin') : $('btnCreate')).click(); });
 
 // 주무기 선택 (소총 / 저격총)
-let chosenPrimary = store.get('fp7_primary') === 'sniper' ? 'sniper' : 'rifle';
+let chosenPrimary = ['sniper', 'shotgun'].includes(store.get('fp7_primary')) ? store.get('fp7_primary') : 'rifle';
 me.primary = me.weapon = chosenPrimary;
 function setPrimary(p) {
   chosenPrimary = p;
   store.set('fp7_primary', p);
   $('pickRifle').className = p === 'rifle' ? 'pick on' : 'pick';
   $('pickSniper').className = p === 'sniper' ? 'pick on' : 'pick';
+  $('pickShotgun').className = p === 'shotgun' ? 'pick on' : 'pick';
   if (!inGame) return;
   if (me.alive && !me.engaged) {
     // 아직 싸우기 전이면 바로 교체
@@ -1436,6 +1635,17 @@ function setPrimary(p) {
 }
 $('pickRifle').onclick = () => setPrimary('rifle');
 $('pickSniper').onclick = () => setPrimary('sniper');
+$('pickShotgun').onclick = () => setPrimary('shotgun');
+// 모드 선택 (방 만들 때)
+let chosenMode = store.get('fp7_mode') === 'raid' ? 'raid' : 'tdm';
+function setMode(md) {
+  chosenMode = md; store.set('fp7_mode', md);
+  $('modeTdm').className = md === 'tdm' ? 'pick on' : 'pick';
+  $('modeRaid').className = md === 'raid' ? 'pick on' : 'pick';
+}
+$('modeTdm').onclick = () => setMode('tdm');
+$('modeRaid').onclick = () => setMode('raid');
+setMode(chosenMode);
 setPrimary(chosenPrimary);
 $('btnResume').onclick = () => { audio(); requestLock(); };
 $('btnLeave').onclick = () => { location.href = location.pathname; };

@@ -53,6 +53,11 @@
   #goal { font-size: 11px; color: #aaa; font-weight: normal; }
   #codebox { left: 20px; top: 14px; font-size: 14px; }
   #codebox b { color: #f2c14e; letter-spacing: 2px; }
+  #bossbar { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); width: 360px; display: none; text-align: center; font-size: 12px; color: #ff8a7a; font-weight: bold; text-shadow: 0 1px 3px #000; }
+  #bossbar .bb { height: 10px; background: rgba(0,0,0,.55); border: 1px solid #a33; border-radius: 3px; overflow: hidden; margin-top: 3px; }
+  #bossfill { height: 100%; width: 100%; background: linear-gradient(90deg, #a01818, #ff4a2a); }
+  #scorebar b { font-weight: bold; }
+  #scorebar span { font-size: 16px; }
   #killfeed { position: absolute; right: 20px; top: 14px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
   #killfeed div { background: rgba(0,0,0,.5); padding: 4px 10px; border-radius: 4px; font-size: 14px; }
   #killfeed div.mine { border: 1px solid #f2c14e; }
@@ -76,7 +81,7 @@
   #scoreboard th { color: #889; font-weight: normal; border-bottom: 1px solid #333; }
   #scoreboard tr.me td { color: #f2c14e; font-weight: bold; }
 
-  .picks .pick { flex: 1; width: auto; margin-top: 0; background: #2f3b46; color: #fff; font-size: 15px; border: 2px solid transparent; }
+  .picks .pick { flex: 1; width: auto; margin-top: 0; background: #2f3b46; color: #fff; font-size: 14px; padding: 9px 4px; border: 2px solid transparent; }
   .picks .pick small { display: block; font-size: 11px; font-weight: normal; color: #9aa7b3; margin-top: 3px; }
   .picks .pick.on { border-color: #f2c14e; background: #3d4a36; }
   #crosshair.hide { display: none; }
@@ -101,6 +106,11 @@
     <div class="sub">팀 대 팀 택티컬 FPS · 먼저 30킬을 달성한 팀이 승리</div>
     <label>닉네임</label>
     <input id="name" type="text" maxlength="12" placeholder="닉네임 입력">
+    <label>게임 모드 (방 만들 때)</label>
+    <div class="row picks">
+      <button id="modeTdm" class="pick">팀 데스매치<small>레드 vs 블루 · 30킬</small></button>
+      <button id="modeRaid" class="pick">좀비 레이드<small>협동 · 끝없는 좀비</small></button>
+    </div>
     <button id="btnCreate">방 만들기</button>
     <div class="divider">— 또는 초대코드로 참가 —</div>
     <div class="row">
@@ -109,7 +119,7 @@
     </div>
     <div class="err" id="err"></div>
     <div class="help">
-      <span style="float:right;color:#4a5560">v9</span>
+      <span style="float:right;color:#4a5560">v10</span>
       <kbd>WASD</kbd> 이동 · <kbd>Shift</kbd> 달리기 · <kbd>C</kbd> 앉기 · <kbd>Space</kbd> 점프<br>
       <kbd>좌클릭</kbd> 사격 · <kbd>우클릭</kbd> 조준 · <kbd>R</kbd> 재장전 · <kbd>G</kbd> 수류탄 · <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> 주무기/권총/칼<br>
       <kbd>Tab</kbd> 점수판 · <kbd>Enter</kbd> 채팅 · <kbd>Esc</kbd> 메뉴
@@ -126,6 +136,7 @@
   <div id="hitmark"></div>
   <div class="hbox" id="codebox">초대코드 <b id="codeTxt">------</b> · <span id="teamTxt"></span><span id="netTxt" style="color:#ff6b6b"></span></div>
   <div class="hbox" id="scorebar"><span class="red" id="scRed">0</span><span id="goal">목표 30</span><span id="mapTxt" style="font-size:11px;color:#aaa;font-weight:normal"></span><span class="blue" id="scBlue">0</span></div>
+  <div id="bossbar"><div class="bt">보스 좀비</div><div class="bb"><div id="bossfill"></div></div></div>
   <div id="killfeed"></div>
   <div id="chatlog"></div>
   <input id="chatin" type="text" maxlength="100" placeholder="메시지 입력 후 Enter (Esc 취소)">
@@ -138,8 +149,8 @@
 
 <div id="scoreboard">
   <div class="cols">
-    <div class="col"><h3 class="red">레드팀 <span id="sbRed">0</span></h3><table><thead><tr><th>이름</th><th>킬</th><th>데스</th></tr></thead><tbody id="sbRedBody"></tbody></table></div>
-    <div class="col"><h3 class="blue">블루팀 <span id="sbBlue">0</span></h3><table><thead><tr><th>이름</th><th>킬</th><th>데스</th></tr></thead><tbody id="sbBlueBody"></tbody></table></div>
+    <div class="col"><h3 class="red"><span id="sbRedTitle">레드팀</span> <span id="sbRed">0</span></h3><table><thead><tr><th>이름</th><th>킬</th><th>데스</th></tr></thead><tbody id="sbRedBody"></tbody></table></div>
+    <div class="col" id="sbBlueCol"><h3 class="blue">블루팀 <span id="sbBlue">0</span></h3><table><thead><tr><th>이름</th><th>킬</th><th>데스</th></tr></thead><tbody id="sbBlueBody"></tbody></table></div>
   </div>
 </div>
 
@@ -154,8 +165,9 @@
     <button id="btnCopy" class="alt">초대 링크 복사</button>
     <label>주무기 선택</label>
     <div class="row picks">
-      <button id="pickRifle" class="pick">AR-7 돌격소총<small>연사 · 근중거리</small></button>
-      <button id="pickSniper" class="pick">SR-9 저격총<small>한 방 · 원거리 · 우클릭 스코프</small></button>
+      <button id="pickRifle" class="pick">AR-7 돌격소총<small>연사 · 중거리</small></button>
+      <button id="pickShotgun" class="pick">SG-12 산탄총<small>근거리 한 방</small></button>
+      <button id="pickSniper" class="pick">SR-9 저격총<small>원거리 · 스코프</small></button>
     </div>
     <label>소리 크기 <span id="volTxt">80%</span></label>
     <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8">
@@ -186,6 +198,6 @@
   }, 6000);
 </script>
 <script src="vendor/peerjs.min.js?v=5"></script>
-<script type="module" src="game.js?v=9"></script>
+<script type="module" src="game.js?v=10"></script>
 </body>
 </html>
