@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIRST PENGUIN 7 - 택티컬 FPS</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #fff; user-select: none; }
+  canvas { display: block; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .panel { background: rgba(14, 18, 22, 0.92); border: 1px solid #3a4550; border-radius: 10px; padding: 28px 32px; width: 420px; max-width: 92vw; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: 2px; color: #f2c14e; }
+  .sub { color: #9aa7b3; margin-bottom: 20px; font-size: 14px; }
+  label { display: block; font-size: 13px; color: #9aa7b3; margin: 12px 0 6px; }
+  input[type=text] { width: 100%; padding: 10px 12px; font-size: 16px; border-radius: 6px; border: 1px solid #44515d; background: #1c232a; color: #fff; outline: none; }
+  input[type=text]:focus { border-color: #f2c14e; }
+  button { width: 100%; padding: 11px; font-size: 16px; font-weight: bold; border: 0; border-radius: 6px; cursor: pointer; margin-top: 10px; background: #f2c14e; color: #1a1a1a; }
+  button.alt { background: #2f3b46; color: #fff; }
+  button:hover { filter: brightness(1.1); }
+  .row { display: flex; gap: 8px; }
+  .row input { flex: 1; text-transform: uppercase; letter-spacing: 3px; }
+  .row button { width: 110px; margin-top: 0; }
+  .divider { text-align: center; color: #5d6b78; margin: 18px 0 6px; font-size: 13px; }
+  .err { color: #ff6b6b; min-height: 20px; margin-top: 10px; font-size: 14px; }
+  .help { font-size: 12px; color: #7f8c98; margin-top: 16px; line-height: 1.7; }
+  kbd { background: #2b343c; padding: 1px 6px; border-radius: 3px; border: 1px solid #44515d; font-size: 11px; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; display: none; }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(120,255,120,.9); }
+  #crosshair::before { left: 10px; top: 0; width: 2px; height: 22px; }
+  #crosshair::after { top: 10px; left: 0; height: 2px; width: 22px; }
+  #crosshair.ads { opacity: 0.25; }
+  #hitmark { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%,-50%) rotate(45deg); opacity: 0; }
+  #hitmark::before, #hitmark::after { content: ''; position: absolute; background: #fff; }
+  #hitmark::before { left: 14px; top: 0; width: 2px; height: 30px; }
+  #hitmark::after { top: 14px; left: 0; height: 2px; width: 30px; }
+  #hitmark.head::before, #hitmark.head::after { background: #ff4040; }
+  .hbox { position: absolute; background: rgba(0,0,0,.45); padding: 8px 14px; border-radius: 6px; }
+  #hpbox { left: 20px; bottom: 20px; font-size: 32px; font-weight: bold; }
+  #hpbox small { font-size: 13px; color: #aaa; margin-right: 6px; }
+  #hpbar { width: 180px; height: 6px; background: #333; margin-top: 4px; border-radius: 3px; overflow: hidden; }
+  #hpfill { height: 100%; background: #6be36b; width: 100%; transition: width .15s; }
+  #ammobox { right: 20px; bottom: 20px; text-align: right; font-size: 32px; font-weight: bold; }
+  #ammobox small { font-size: 16px; color: #aaa; }
+  #wname { font-size: 13px; color: #ccc; font-weight: normal; }
+  #scorebar { left: 50%; top: 14px; transform: translateX(-50%); font-size: 22px; font-weight: bold; display: flex; gap: 18px; align-items: center; }
+  .red { color: #ff6a5c; } .blue { color: #6aa5ff; }
+  #goal { font-size: 11px; color: #aaa; font-weight: normal; }
+  #codebox { left: 20px; top: 14px; font-size: 14px; }
+  #codebox b { color: #f2c14e; letter-spacing: 2px; }
+  #killfeed { position: absolute; right: 20px; top: 14px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+  #killfeed div { background: rgba(0,0,0,.5); padding: 4px 10px; border-radius: 4px; font-size: 14px; }
+  #killfeed div.mine { border: 1px solid #f2c14e; }
+  #chatlog { position: absolute; left: 20px; bottom: 110px; width: 380px; font-size: 14px; display: flex; flex-direction: column; gap: 2px; }
+  #chatlog div { background: rgba(0,0,0,.35); padding: 2px 8px; border-radius: 3px; text-shadow: 0 1px 2px #000; }
+  #chatlog .sys { color: #f2c14e; }
+  #chatin { position: absolute; left: 20px; bottom: 80px; width: 380px; display: none; pointer-events: auto; padding: 6px 10px; font-size: 14px; background: rgba(0,0,0,.7); border: 1px solid #f2c14e; color: #fff; outline: none; border-radius: 4px; }
+  #center-msg { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); font-size: 28px; font-weight: bold; text-shadow: 0 2px 6px #000; text-align: center; }
+  #center-msg small { display: block; font-size: 16px; color: #ddd; margin-top: 6px; }
+  #toast { position: absolute; left: 50%; top: 60%; transform: translateX(-50%); font-size: 20px; font-weight: bold; color: #f2c14e; text-shadow: 0 2px 4px #000; opacity: 0; transition: opacity .3s; }
+  #hurt { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 50%, rgba(200,0,0,.6) 100%); opacity: 0; transition: opacity .25s; }
+  #dead { position: absolute; inset: 0; background: rgba(60,0,0,.35); display: none; }
+  #reloadmsg { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); color: #ddd; font-size: 15px; display: none; }
+
+  #scoreboard { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); background: rgba(10,14,18,.92); border-radius: 10px; padding: 18px 22px; display: none; width: 640px; max-width: 95vw; }
+  #scoreboard .cols { display: flex; gap: 20px; }
+  #scoreboard .col { flex: 1; }
+  #scoreboard h3 { margin: 0 0 8px; }
+  #scoreboard table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  #scoreboard td, #scoreboard th { padding: 4px 6px; text-align: left; }
+  #scoreboard th { color: #889; font-weight: normal; border-bottom: 1px solid #333; }
+  #scoreboard tr.me td { color: #f2c14e; font-weight: bold; }
+
+  #pause { display: none; background: rgba(0,0,0,.55); }
+  .bigcode { font-size: 40px; letter-spacing: 6px; color: #f2c14e; font-weight: bold; text-align: center; margin: 6px 0 4px; }
+  input[type=range] { width: 100%; }
+  #banner { position: fixed; left: 50%; top: 40%; transform: translate(-50%,-50%); font-size: 48px; font-weight: bold; text-shadow: 0 3px 10px #000; display: none; text-align: center; pointer-events: none; }
+  #banner small { display: block; font-size: 18px; color: #ddd; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "/vendor/three.module.js" } }
+</script>
+</head>
+<body>
+
+<!-- 메인 메뉴 -->
+<div id="menu" class="overlay">
+  <div class="panel">
+    <h1>FIRST PENGUIN 7</h1>
+    <div class="sub">팀 대 팀 택티컬 FPS · 먼저 30킬을 달성한 팀이 승리</div>
+    <label>닉네임</label>
+    <input id="name" type="text" maxlength="12" placeholder="닉네임 입력">
+    <button id="btnCreate">방 만들기</button>
+    <div class="divider">— 또는 초대코드로 참가 —</div>
+    <div class="row">
+      <input id="code" type="text" maxlength="6" placeholder="ABC123">
+      <button id="btnJoin" class="alt">참가</button>
+    </div>
+    <div class="err" id="err"></div>
+    <div class="help">
+      <kbd>WASD</kbd> 이동 · <kbd>Shift</kbd> 달리기 · <kbd>C</kbd> 앉기 · <kbd>Space</kbd> 점프<br>
+      <kbd>좌클릭</kbd> 사격 · <kbd>우클릭</kbd> 조준 · <kbd>R</kbd> 재장전 · <kbd>1</kbd>/<kbd>2</kbd> 무기 교체<br>
+      <kbd>Tab</kbd> 점수판 · <kbd>Enter</kbd> 채팅 · <kbd>Esc</kbd> 메뉴
+    </div>
+  </div>
+</div>
+
+<!-- 게임 HUD -->
+<div id="hud">
+  <div id="hurt"></div>
+  <div id="dead"></div>
+  <div id="crosshair"></div>
+  <div id="hitmark"></div>
+  <div class="hbox" id="codebox">초대코드 <b id="codeTxt">------</b> · <span id="teamTxt"></span></div>
+  <div class="hbox" id="scorebar"><span class="red" id="scRed">0</span><span id="goal">목표 30</span><span class="blue" id="scBlue">0</span></div>
+  <div id="killfeed"></div>
+  <div id="chatlog"></div>
+  <input id="chatin" type="text" maxlength="100" placeholder="메시지 입력 후 Enter (Esc 취소)">
+  <div class="hbox" id="hpbox"><small>HP</small><span id="hpTxt">100</span><div id="hpbar"><div id="hpfill"></div></div></div>
+  <div class="hbox" id="ammobox"><div id="wname">AR-7</div><span id="ammoTxt">30</span> <small>/ <span id="resTxt">150</span></small></div>
+  <div id="reloadmsg">재장전 중...</div>
+  <div id="center-msg"></div>
+  <div id="toast"></div>
+</div>
+
+<div id="scoreboard">
+  <div class="cols">
+    <div class="col"><h3 class="red">레드팀 <span id="sbRed">0</span></h3><table><thead><tr><th>이름</th><th>킬</th><th>데스</th></tr></thead><tbody id="sbRedBody"></tbody></table></div>
+    <div class="col"><h3 class="blue">블루팀 <span id="sbBlue">0</span></h3><table><thead><tr><th>이름</th><th>킬</th><th>데스</th></tr></thead><tbody id="sbBlueBody"></tbody></table></div>
+  </div>
+</div>
+
+<div id="banner"></div>
+
+<!-- 일시정지 / 시작 화면 -->
+<div id="pause" class="overlay">
+  <div class="panel">
+    <h1 style="font-size:22px">작전 대기</h1>
+    <div class="sub">친구에게 아래 초대코드나 링크를 보내세요</div>
+    <div class="bigcode" id="pauseCode">------</div>
+    <button id="btnCopy" class="alt">초대 링크 복사</button>
+    <label>마우스 감도 <span id="sensTxt">1.0</span></label>
+    <input id="sens" type="range" min="0.2" max="3" step="0.1" value="1">
+    <button id="btnResume">클릭해서 전투 시작</button>
+    <button id="btnLeave" class="alt">방 나가기</button>
+  </div>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
