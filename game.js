@@ -801,7 +801,8 @@ function loop() {
     kick = Math.max(0, kick - dt * 12);
     switchT = Math.max(0, switchT - dt * 3);
     const hip = me.weapon === 'rifle' ? [0.2, -0.2, -0.35] : [0.18, -0.17, -0.38];
-    const aim = me.weapon === 'rifle' ? [0, -0.075, -0.28] : [0, -0.06, -0.3];
+    // 조준 시 총을 화면 중앙 아래로 내려서 적이 가려지지 않게 함
+    const aim = me.weapon === 'rifle' ? [0.03, -0.15, -0.34] : [0.02, -0.12, -0.34];
     vm.position.set(
       hip[0] + (aim[0] - hip[0]) * adsT + Math.sin(bobT) * 0.012 * bob,
       hip[1] + (aim[1] - hip[1]) * adsT + Math.abs(Math.cos(bobT)) * 0.012 * bob - switchT * 0.25,
