@@ -74,6 +74,15 @@
   #scoreboard th { color: #889; font-weight: normal; border-bottom: 1px solid #333; }
   #scoreboard tr.me td { color: #f2c14e; font-weight: bold; }
 
+  .picks .pick { flex: 1; width: auto; margin-top: 0; background: #2f3b46; color: #fff; font-size: 15px; border: 2px solid transparent; }
+  .picks .pick small { display: block; font-size: 11px; font-weight: normal; color: #9aa7b3; margin-top: 3px; }
+  .picks .pick.on { border-color: #f2c14e; background: #3d4a36; }
+  #crosshair.hide { display: none; }
+  #scope { position: absolute; inset: 0; display: none;
+    background: radial-gradient(circle at center, transparent 0, transparent 34vh, #000 34.3vh); }
+  #scope::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #000; }
+  #scope::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: #000; }
+  #scope i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: #ff2a2a; border-radius: 50%; }
   #pause { display: none; background: rgba(0,0,0,.55); }
   .bigcode { font-size: 40px; letter-spacing: 6px; color: #f2c14e; font-weight: bold; text-align: center; margin: 6px 0 4px; }
   input[type=range] { width: 100%; }
@@ -98,9 +107,9 @@
     </div>
     <div class="err" id="err"></div>
     <div class="help">
-      <span style="float:right;color:#4a5560">v4</span>
+      <span style="float:right;color:#4a5560">v5</span>
       <kbd>WASD</kbd> 이동 · <kbd>Shift</kbd> 달리기 · <kbd>C</kbd> 앉기 · <kbd>Space</kbd> 점프<br>
-      <kbd>좌클릭</kbd> 사격 · <kbd>우클릭</kbd> 조준 · <kbd>R</kbd> 재장전 · <kbd>1</kbd>/<kbd>2</kbd> 무기 교체<br>
+      <kbd>좌클릭</kbd> 사격 · <kbd>우클릭</kbd> 조준 · <kbd>R</kbd> 재장전 · <kbd>1</kbd>/<kbd>2</kbd> 주무기/권총<br>
       <kbd>Tab</kbd> 점수판 · <kbd>Enter</kbd> 채팅 · <kbd>Esc</kbd> 메뉴
     </div>
   </div>
@@ -110,6 +119,7 @@
 <div id="hud">
   <div id="hurt"></div>
   <div id="dead"></div>
+  <div id="scope"><i></i></div>
   <div id="crosshair"></div>
   <div id="hitmark"></div>
   <div class="hbox" id="codebox">초대코드 <b id="codeTxt">------</b> · <span id="teamTxt"></span><span id="netTxt" style="color:#ff6b6b"></span></div>
@@ -140,6 +150,11 @@
     <div class="sub">친구에게 아래 초대코드나 링크를 보내세요</div>
     <div class="bigcode" id="pauseCode">------</div>
     <button id="btnCopy" class="alt">초대 링크 복사</button>
+    <label>주무기 선택</label>
+    <div class="row picks">
+      <button id="pickRifle" class="pick">AR-7 돌격소총<small>연사 · 근중거리</small></button>
+      <button id="pickSniper" class="pick">SR-9 저격총<small>한 방 · 원거리 · 우클릭 스코프</small></button>
+    </div>
     <label>마우스 감도 <span id="sensTxt">1.0</span></label>
     <input id="sens" type="range" min="0.2" max="3" step="0.1" value="1">
     <button id="btnResume">클릭해서 전투 시작</button>
@@ -166,7 +181,7 @@
     }
   }, 6000);
 </script>
-<script src="vendor/peerjs.min.js?v=3"></script>
-<script type="module" src="game.js?v=4"></script>
+<script src="vendor/peerjs.min.js?v=5"></script>
+<script type="module" src="game.js?v=5"></script>
 </body>
 </html>

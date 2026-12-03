@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
-import { BOXES, HALF_X, HALF_Z } from './map.js?v=3';
-import { Room } from './room.js?v=3';
+import { BOXES, HALF_X, HALF_Z } from './map.js?v=5';
+import { Room } from './room.js?v=5';
 window.__fp7Loaded = true;
 
 // 사지방처럼 저장소가 막힌 브라우저에서도 멈추지 않게
@@ -14,11 +14,13 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ================= 설정 =================
 const WEAP = {
-  rifle:  { name: 'AR-7 돌격소총', auto: true,  interval: 0.1,  mag: 30, reserve: 150, reload: 2.1, spread: 0.006, move: 0.035, air: 0.08, recoil: 0.011, fov: 50, pitch: 1.0 },
-  pistol: { name: 'P-9 권총',      auto: false, interval: 0.18, mag: 12, reserve: 60,  reload: 1.4, spread: 0.005, move: 0.02,  air: 0.05, recoil: 0.025, fov: 62, pitch: 1.35 },
+  rifle:  { name: 'AR-7 돌격소총', auto: true,  interval: 0.1,  mag: 30, reserve: 150, reload: 2.1, spread: 0.006, move: 0.035, air: 0.08, recoil: 0.011, fov: 50, pitch: 1.0, adsMul: 0.35 },
+  sniper: { name: 'SR-9 저격총',   auto: false, interval: 1.2,  mag: 5,  reserve: 25,  reload: 2.8, spread: 0.05,  move: 0.08,  air: 0.15, recoil: 0.05,  fov: 22, pitch: 0.7, adsMul: 0, scope: true },
+  pistol: { name: 'P-9 권총',      auto: false, interval: 0.18, mag: 12, reserve: 60,  reload: 1.4, spread: 0.005, move: 0.02,  air: 0.05, recoil: 0.025, fov: 62, pitch: 1.35, adsMul: 0.35 },
 };
 const BASE_FOV = 75, GRAV = 20, JUMP = 7.5;
 const EYE = 1.6, EYE_C = 1.1, H = 1.75, H_C = 1.2, R = 0.3;
+const SHORT_NAME = { rifle: 'AR-7', sniper: 'SR-9', pistol: 'P-9' };
 const TEAM_NAME = { red: '레드팀', blue: '블루팀' };
 
 let sens = parseFloat(store.get('fp7_sens') || '1');
@@ -133,7 +135,9 @@ for (const [x, c] of [[-50, 0xb83a32], [50, 0x3463b8]]) {
   z.rotation.x = -Math.PI / 2; z.position.set(x, 0.02, 0); scene.add(z);
 }
 for (const [x, y, z, w, h, d, kind, color] of BOXES) {
-  const m = new THREE.Mesh(boxGeo(w, h, d, TILE[kind]), mat(kind, color));
+  const m = kind === 'barrel'
+    ? new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, h, 12), mat('metal', color))
+    : new THREE.Mesh(boxGeo(w, h, d, TILE[kind]), mat(kind, color));
   m.position.set(x, y + h / 2, z);
   scene.add(m);
   solids.push(m);
@@ -159,6 +163,17 @@ part(gunRifle, 0.06, 0.09, 0.22, 0, -0.02, 0.26, mGun2);
 part(gunRifle, 0.02, 0.04, 0.05, 0, 0.065, -0.05, mGun);
 const muzzleRifle = new THREE.Object3D(); muzzleRifle.position.set(0, 0.01, -0.77); gunRifle.add(muzzleRifle);
 vm.add(gunRifle);
+
+const gunSniper = new THREE.Group();
+part(gunSniper, 0.07, 0.09, 0.55, 0, 0, -0.08, mGun2);
+part(gunSniper, 0.028, 0.028, 0.55, 0, 0.01, -0.6, mGun);
+part(gunSniper, 0.06, 0.06, 0.3, 0, 0.09, -0.12, mGun);
+part(gunSniper, 0.075, 0.075, 0.04, 0, 0.09, -0.28, mGun);
+part(gunSniper, 0.075, 0.075, 0.04, 0, 0.09, 0.03, mGun);
+part(gunSniper, 0.05, 0.1, 0.06, 0, -0.09, -0.12, mGun);
+part(gunSniper, 0.065, 0.11, 0.26, 0, -0.03, 0.3, mGun2);
+const muzzleSniper = new THREE.Object3D(); muzzleSniper.position.set(0, 0.01, -0.9); gunSniper.add(muzzleSniper);
+vm.add(gunSniper);
 
 const gunPistol = new THREE.Group();
 part(gunPistol, 0.05, 0.06, 0.24, 0, 0, -0.06, mGun);
@@ -223,7 +238,8 @@ let scores = { red: 0, blue: 0 };
 const me = {
   pos: new THREE.Vector3(-50, 0, 0), vel: new THREE.Vector3(), yaw: 0, pitch: 0,
   onGround: false, crouch: false, eye: EYE, hp: 100, alive: false,
-  weapon: 'rifle', ammo: { rifle: 30, pistol: 12 }, reserve: { rifle: 150, pistol: 60 },
+  weapon: 'rifle', ammo: { rifle: 30, sniper: 5, pistol: 12 }, reserve: { rifle: 150, sniper: 25, pistol: 60 },
+  primary: 'rifle', engaged: false,
   cool: 0, reloading: 0, ads: false, bloom: 0, deathT: 0,
 };
 
@@ -236,7 +252,7 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'Tab') { e.preventDefault(); $('scoreboard').style.display = 'block'; }
   if (e.code === 'KeyR') startReload();
-  if (e.code === 'Digit1') switchWeapon('rifle');
+  if (e.code === 'Digit1') switchWeapon(me.primary);
   if (e.code === 'Digit2') switchWeapon('pistol');
   if (e.code === 'Enter') { e.preventDefault(); openChat(); }
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -526,9 +542,9 @@ function handle(m) {
     case 'spawn':
       me.pos.set(m.x, m.y, m.z); me.vel.set(0, 0, 0); me.yaw = m.yaw; me.pitch = 0;
       me.alive = true; me.hp = 100; me.crouch = false; me.eye = EYE;
-      me.ammo = { rifle: WEAP.rifle.mag, pistol: WEAP.pistol.mag };
-      me.reserve = { rifle: WEAP.rifle.reserve, pistol: WEAP.pistol.reserve };
-      me.reloading = 0; me.weapon = 'rifle';
+      me.primary = chosenPrimary; me.engaged = false;
+      for (const k in WEAP) { me.ammo[k] = WEAP[k].mag; me.reserve[k] = WEAP[k].reserve; }
+      me.reloading = 0; me.weapon = me.primary;
       $('dead').style.display = 'none';
       $('center-msg').innerHTML = '';
       break;
@@ -544,11 +560,12 @@ function handle(m) {
       break;
     }
     case 'hurt':
+      me.engaged = true;
       hurtFlash();
       break;
     case 'kill': {
       const k = roster.get(m.k), v = roster.get(m.v);
-      const wn = m.w === 'pistol' ? 'P-9' : 'AR-7';
+      const wn = SHORT_NAME[m.w] || '?';
       const d = document.createElement('div');
       if (m.k === myId || m.v === myId) d.className = 'mine';
       d.innerHTML = `<span class="${k ? k.team : ''}">${esc(k ? k.name : '?')}</span> [${wn}${m.head ? ' · 헤드샷' : ''}] <span class="${v ? v.team : ''}">${esc(v ? v.name : '?')}</span>`;
@@ -645,7 +662,8 @@ function fire() {
   const hsp = Math.hypot(me.vel.x, me.vel.z);
   let spread = W.spread + (hsp > 1 ? W.move * Math.min(1, hsp / 5) : 0) + (me.onGround ? 0 : W.air);
   if (me.crouch) spread *= 0.6;
-  if (me.ads) spread *= 0.35;
+  spread *= 1 - adsT * (1 - W.adsMul); // 저격총은 완전히 조준해야 정확함
+  me.engaged = true;
   spread += me.bloom;
   me.bloom = Math.min(me.bloom + W.recoil * 0.35, 0.04);
 
@@ -794,15 +812,18 @@ function loop() {
 
     // 1인칭 총 모델 위치
     gunRifle.visible = me.weapon === 'rifle' && me.alive;
+    gunSniper.visible = me.weapon === 'sniper' && me.alive;
     gunPistol.visible = me.weapon === 'pistol' && me.alive;
+    const scoped = !!W.scope && adsT > 0.85 && me.alive;
+    $('scope').style.display = scoped ? 'block' : 'none';
     const speed = hsp();
     if (me.onGround && speed > 0.5) bobT += dt * speed * 1.6;
     const bob = me.onGround ? Math.min(speed / 5, 1) * (1 - adsT * 0.85) : 0;
     kick = Math.max(0, kick - dt * 12);
     switchT = Math.max(0, switchT - dt * 3);
-    const hip = me.weapon === 'rifle' ? [0.2, -0.2, -0.35] : [0.18, -0.17, -0.38];
+    const hip = { rifle: [0.2, -0.2, -0.35], sniper: [0.2, -0.2, -0.38], pistol: [0.18, -0.17, -0.38] }[me.weapon];
     // 조준 시 총을 화면 중앙 아래로 내려서 적이 가려지지 않게 함
-    const aim = me.weapon === 'rifle' ? [0.03, -0.15, -0.34] : [0.02, -0.12, -0.34];
+    const aim = { rifle: [0.03, -0.15, -0.34], sniper: [0, -0.1, -0.3], pistol: [0.02, -0.12, -0.34] }[me.weapon];
     vm.position.set(
       hip[0] + (aim[0] - hip[0]) * adsT + Math.sin(bobT) * 0.012 * bob,
       hip[1] + (aim[1] - hip[1]) * adsT + Math.abs(Math.cos(bobT)) * 0.012 * bob - switchT * 0.25,
@@ -810,7 +831,7 @@ function loop() {
     );
     const rel = me.reloading > 0 ? Math.sin(Math.PI * (1 - me.reloading / W.reload)) : 0;
     vm.rotation.set(kick * 0.06 - rel * 0.7, 0, rel * 0.4);
-    const mz = (me.weapon === 'rifle' ? muzzleRifle : muzzlePistol);
+    const mz = { rifle: muzzleRifle, sniper: muzzleSniper, pistol: muzzlePistol }[me.weapon];
     vm.updateMatrixWorld();
     mz.getWorldPosition(flashMesh.position);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 150);
@@ -833,7 +854,7 @@ function loop() {
     $('resTxt').textContent = me.reserve[me.weapon];
     $('wname').textContent = W.name;
     $('reloadmsg').style.display = me.reloading > 0 ? 'block' : 'none';
-    $('crosshair').className = adsT > 0.5 ? 'ads' : '';
+    $('crosshair').className = scoped ? 'hide' : adsT > 0.5 ? 'ads' : '';
   } else {
     // 메뉴 화면: 맵 위를 천천히 도는 카메라
     const t = performance.now() / 12000;
@@ -851,7 +872,7 @@ function loop() {
 
   renderer.clear();
   renderer.render(scene, camera);
-  if (inGame && me.alive) { renderer.clearDepth(); renderer.render(vmScene, vmCamera); }
+  if (inGame && me.alive && !(WEAP[me.weapon].scope && adsT > 0.85)) { renderer.clearDepth(); renderer.render(vmScene, vmCamera); }
 }
 loop();
 
@@ -896,6 +917,24 @@ codeIn.addEventListener('blur', () => (codeIn.value = cleanCode(codeIn.value)));
 codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').click(); });
 nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') (codeIn.value ? $('btnJoin') : $('btnCreate')).click(); });
 
+// 주무기 선택 (소총 / 저격총)
+let chosenPrimary = store.get('fp7_primary') === 'sniper' ? 'sniper' : 'rifle';
+me.primary = me.weapon = chosenPrimary;
+function setPrimary(p) {
+  chosenPrimary = p;
+  store.set('fp7_primary', p);
+  $('pickRifle').className = p === 'rifle' ? 'pick on' : 'pick';
+  $('pickSniper').className = p === 'sniper' ? 'pick on' : 'pick';
+  if (!inGame) return;
+  if (me.alive && !me.engaged) {
+    // 아직 싸우기 전이면 바로 교체
+    me.primary = p; me.weapon = p; me.reloading = 0; switchT = 1;
+    me.ammo[p] = WEAP[p].mag; me.reserve[p] = WEAP[p].reserve;
+  } else if (me.primary !== p) toast('다음 부활 때 ' + WEAP[p].name + '(으)로 바뀌어요');
+}
+$('pickRifle').onclick = () => setPrimary('rifle');
+$('pickSniper').onclick = () => setPrimary('sniper');
+setPrimary(chosenPrimary);
 $('btnResume').onclick = () => { audio(); requestLock(); };
 $('btnLeave').onclick = () => { location.href = location.pathname; };
 $('btnCopy').onclick = async () => {

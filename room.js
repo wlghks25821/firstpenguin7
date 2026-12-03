@@ -6,6 +6,7 @@ const SPAWN_PROTECT_MS = 1500;
 
 const WEAP = {
   rifle: { body: 25, head: 90, interval: 100 },
+  sniper: { body: 85, head: 200, interval: 1200 },
   pistol: { body: 20, head: 60, interval: 180 },
 };
 
