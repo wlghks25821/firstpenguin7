@@ -1,6 +1,6 @@
 // 방장 브라우저에서 돌아가는 게임 서버 로직 (설치 필요 없음)
 // 모드: 'tdm' 팀 데스매치 / 'raid' 좀비 레이드(협동)
-import { MAPS, isSolid, TDM_MAPS, ZOMBIE_SPAWNS, PICKUP_POINTS, HALF_X, HALF_Z, F2, RF, rampHeightIn, rampBlocks } from './map.js?v=11';
+import { MAPS, isSolid, TDM_MAPS, ZOMBIE_SPAWNS, PICKUP_POINTS, HALF_X, HALF_Z, F2, RF, rampHeightIn, rampBlocks } from './map.js?v=12';
 const LEVELS = [0, F2, RF];
 const MAX_PLAYERS = 12;
 const WIN_SCORE = 30;
@@ -48,7 +48,7 @@ function blocked(a, b, solid) {
 // 층(지면·2층·옥상)마다 0.5m 격자 + 경사로 연결 → 플레이어까지 거리 지도(BFS)
 const CS = 0.5;
 export class Nav3 {
-  constructor(solid, ramps, { levels = LEVELS, inflate = 0.4, climb = 0.35 } = {}) {
+  constructor(solid, ramps, { levels = LEVELS, inflate = 0.4, climb = 0.35, jump = 0 } = {}) {
     this.levels = levels;
     this.W = HALF_X * 2 / CS; this.H = HALF_Z * 2 / CS;
     const N = this.W * this.H;
@@ -56,13 +56,23 @@ export class Nav3 {
     this.blocked = new Uint8Array(N * levels.length);
     levels.forEach((y, k) => {
       const obs = solid.filter((b) => b[1] < y + 1.2 && b[4] > y + climb);
+      const near = jump ? solid.filter((b) => b[1] < y + jump + 1.6 && b[4] > y + climb) : null;
+      const inC = (b, x, z) => x > b[0] - inflate && x < b[3] + inflate && z > b[2] - inflate && z < b[5] + inflate;
+      // 점프 좀비: 낮은 장애물(위에 머리 공간이 충분할 때만)은 뛰어넘을 수 있음 → 창문(위가 막힘)은 안 됨
+      const jumpable = (x, z) => {
+        let top = 0;
+        const col = near.filter((b) => inC(b, x, z));
+        for (const b of col) if (b[1] < y + 1.2) top = Math.max(top, b[4]);
+        if (top > y + jump) return false;
+        return !col.some((b) => b[1] >= top - 0.01 && b[1] < top + 1.6);
+      };
       const sup = y > 0 ? solid.filter((b) => Math.abs(b[4] - y) < 0.05) : null;
       const rps = ramps.filter((r) => Math.min(r.h0, r.h1) <= y + 0.3 && Math.max(r.h0, r.h1) > y + 0.3);
       for (let j = 0; j < this.H; j++) for (let i = 0; i < this.W; i++) {
         const x = -HALF_X + (i + 0.5) * CS, z = -HALF_Z + (j + 0.5) * CS;
         let bl = x < -HALF_X + 0.4 || x > HALF_X - 0.4 || z < -HALF_Z + 0.4 || z > HALF_Z - 0.4;
         if (!bl && sup) bl = !sup.some((b) => x > b[0] - 0.05 && x < b[3] + 0.05 && z > b[2] - 0.05 && z < b[5] + 0.05);
-        if (!bl) bl = obs.some((b) => x > b[0] - inflate && x < b[3] + inflate && z > b[2] - inflate && z < b[5] + inflate);
+        if (!bl) bl = obs.some((b) => inC(b, x, z)) && !(jump && jumpable(x, z));
         if (!bl) bl = rps.some((r) => x > r.x0 - 0.1 && x < r.x1 + 0.1 && z > r.z0 - 0.1 && z < r.z1 + 0.1);
         if (bl) this.blocked[k * N + j * this.W + i] = 1;
       }
@@ -212,7 +222,7 @@ export class Room {
       const S = SOLIDS[RAID_MAP], ramps = MAPS[RAID_MAP].ramps;
       this.ramps = ramps;
       this.nav = new Nav3(S, ramps, { inflate: 0.4 });
-      this.navJ = new Nav3(S, ramps, { inflate: 0.3, climb: 1.6 });
+      this.navJ = new Nav3(S, ramps, { inflate: 0.3, jump: 1.6 });
       this.navB = new Nav3(S, ramps, { levels: [0], inflate: 1.0 });
       this.zSolid = S;
       this.resetRaid();
@@ -467,9 +477,17 @@ export class Room {
   spawnZombie(boss = false) {
     const alive = [...this.players.values()].filter((p) => p.alive);
     const all = boss ? ZOMBIE_SPAWNS.filter((s) => s[2] === 0) : ZOMBIE_SPAWNS;
-    let pts = all.filter(([x, z, y]) => alive.every((p) => Math.hypot(p.x - x, p.z - z, (p.y - y) * 2) > 14));
-    if (!pts.length) pts = all;
-    const [sx, sz, sy] = pts[Math.floor(Math.random() * pts.length)];
+    let pick = !boss && alive.length && Math.random() < 0.75 ? this.nearSpawn(alive) : null;
+    if (!pick) {
+      // 고정 스폰 지점 중 플레이어와 가까운 쪽(14m 이상)을 우선
+      let pts = all.filter(([x, z, y]) => alive.every((p) => Math.hypot(p.x - x, p.z - z, (p.y - y) * 2) > 14));
+      if (!pts.length) pts = all;
+      const dmin = ([x, z]) => Math.min(...alive.map((p) => Math.hypot(p.x - x, p.z - z)), 1e9);
+      pts.sort((a, b) => dmin(a) - dmin(b));
+      pts = pts.slice(0, Math.max(3, Math.ceil(pts.length / 3)));
+      pick = pts[Math.floor(Math.random() * pts.length)];
+    }
+    const [sx, sz, sy] = pick;
     const n = this.players.size;
     const jumper = !boss && this.zkills >= 5 && Math.random() < 0.25;
     const runner = !boss && !jumper && this.zkills > 30 && Math.random() < Math.min(0.3, this.zkills / 400);
@@ -478,7 +496,7 @@ export class Room {
     const z = {
       id: this.zid++, boss, type: T.type, x: sx + (Math.random() - 0.5), y: sy, z: sz + (Math.random() - 0.5), yaw: 0, vx: 0, vy: 0, vz: 0,
       hp, maxHp: hp, r: T.r, scale: T.scale,
-      speed: T.speed || (runner ? 5.0 : 2.8 + Math.random() * 1.0), cool: 1, T, jumpT: 0,
+      speed: T.speed || (runner ? 5.0 : 2.8 + Math.random() * 1.0), cool: 1, T, jumpT: 0, chkT: 3, chkX: sx, chkZ: sz, chkY: sy, stuck: 0,
     };
     this.zombies.set(z.id, z);
     if (boss) this.broadcast({ t: 'boss', id: z.id });
@@ -494,11 +512,32 @@ export class Room {
     this.broadcast({ t: 'zdie', id: z.id, by: by.id, head, boss: z.boss });
     this.roster();
   }
+  // 장애물 위로 뛰어올랐을 때 머리 위가 비어 있는가 (창문 구멍이면 false)
+  headroom(z, top, ux, uz, tall) {
+    const ax = z.x + ux * (z.r + 0.35), az = z.z + uz * (z.r + 0.35);
+    return !this.zSolid.some((b) => b[1] >= top - 0.01 && b[1] < top + tall + 0.2 && ax > b[0] - z.r && ax < b[3] + z.r && az > b[2] - z.r && az < b[5] + z.r);
+  }
+  // 플레이어 주변(길로 10~28m, 가능하면 안 보이는 곳)에 좀비가 나올 자리 고르기
+  nearSpawn(alive) {
+    const nav = this.nav, L = nav.levels.length * nav.N;
+    let fallback = null;
+    for (let tries = 0; tries < 400; tries++) {
+      const c = Math.floor(Math.random() * L), d = nav.dist[c];
+      if (d < 16 || d > 44 || nav.blocked[c]) continue;
+      const k = (c / nav.N) | 0, cc = c - k * nav.N;
+      const x = -HALF_X + ((cc % nav.W) + 0.5) * CS, z = -HALF_Z + (((cc / nav.W) | 0) + 0.5) * CS, y = nav.levels[k];
+      if (alive.some((p) => Math.hypot(p.x - x, p.z - z) < 8)) continue;
+      const seen = alive.some((p) => !blocked([p.x, p.y + 1.6, p.z], [x, y + 1.2, z], this.zSolid));
+      if (!seen) return [x, z, y];
+      if (!fallback && d > 26) fallback = [x, z, y];
+    }
+    return fallback;
+  }
   // 좀비가 (x,z)에서 설 수 있는 바닥 높이 (y 근처)
   floorAt(x, z, y, r = 0) {
     let f = Math.max(0, rampHeightIn(this.ramps, x, z, y));
     for (const b of this.zSolid) {
-      if (b[4] > y + 0.6 || b[4] <= f) continue;
+      if (b[4] > y + 0.6 || b[4] <= f || b[3] - b[0] < 0.45 || b[5] - b[2] < 0.45) continue; // 얇은 벽·창틀 위엔 못 섬
       if (x > b[0] - r && x < b[3] + r && z > b[2] - r && z < b[5] + r) f = b[4];
     }
     return f;
@@ -561,7 +600,7 @@ export class Room {
     // 길찾기 지도 갱신
     this.navT -= dt;
     if (this.navT <= 0) {
-      this.navT = 0.4;
+      this.navT = 0.25;
       const src = alive.map((p) => [p.x, p.y, p.z]);
       this.nav.compute(src); this.navJ.compute(src); this.navB.compute(src, 5);
     }
@@ -605,7 +644,7 @@ export class Room {
         if (ed < z.r) {
           if (ed > 1e-4) { z.x = cx + ex / ed * z.r; z.z = cz + ez / ed * z.r; }
           else { z.x = px; z.z = pz; }
-          if (!bump || b[4] > bump) bump = b[4];
+          if (!bump || b[4] > bump[4]) bump = b;
         }
       }
       if (rampBlocks(this.ramps, z.x, z.z, z.y, tall, z.r * 0.9)) { z.x = px; z.z = pz; }
@@ -613,7 +652,7 @@ export class Room {
       z.z = Math.max(-HALF_Z + z.r, Math.min(HALF_Z - z.r, z.z));
       // 점프 좀비: 낮은 장애물이나 높은 곳의 플레이어로 뛰어오름
       z.jumpT -= dt;
-      if (z.type === 2 && onGround && z.jumpT <= 0 && ((bump !== null && bump - z.y <= 1.7) || (dy > 0.6 && dy < 2 && hd < 2.5))) {
+      if (z.type === 2 && onGround && z.jumpT <= 0 && ((bump && bump[4] - z.y <= 1.7 && this.headroom(z, bump[4], dx / len, dz / len, tall)) || (dy > 0.6 && dy < 2 && hd < 2.5))) {
         z.vy = 8; z.jumpT = 0.8;
       }
       // 중력과 바닥
@@ -623,6 +662,20 @@ export class Room {
         z.y += z.vy * dt;
         if (z.y <= fl) { z.y = fl; z.vy = 0; }
       } else { z.y = fl; z.vy = 0; }
+      // 끼임 감지: 3초 동안 거의 못 움직였으면 경고, 두 번 연속이면 플레이어 근처 다른 곳으로 옮김
+      z.chkT -= dt;
+      if (z.chkT <= 0) {
+        z.chkT = 3;
+        const moved = Math.hypot(z.x - z.chkX, z.z - z.chkZ, z.y - z.chkY);
+        const busy = hd < T.reach + 1 && Math.abs(dy) < 2;
+        z.stuck = !busy && moved < 1.2 ? z.stuck + 1 : 0;
+        if (z.stuck >= 2 && !z.boss) {
+          const np = this.nearSpawn(alive);
+          if (np) { z.x = np[0]; z.z = np[1]; z.y = np[2]; z.vx = z.vz = z.vy = 0; }
+          z.stuck = 0;
+        }
+        z.chkX = z.x; z.chkZ = z.z; z.chkY = z.y;
+      }
       if (Math.hypot(z.vx, z.vz) > 0.2) z.yaw = Math.atan2(-z.vx, -z.vz);
       else z.yaw = Math.atan2(-(target.x - z.x), -(target.z - z.z));
       // 공격 (보스는 2층 창문 너머까지 닿음)

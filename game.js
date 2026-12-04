@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
-import { MAPS, isSolid, rampHeightIn, rampBlocks, HALF_X, HALF_Z } from './map.js?v=11';
-import { Room } from './room.js?v=11';
+import { MAPS, isSolid, rampHeightIn, rampBlocks, HALF_X, HALF_Z } from './map.js?v=12';
+import { Room } from './room.js?v=12';
 window.__fp7Loaded = true;
 
 // 사지방처럼 저장소가 막힌 브라우저에서도 멈추지 않게
