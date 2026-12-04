@@ -92,7 +92,7 @@ const half = [
 ];
 
 const mirror = ([x, y, z, ...rest]) => [-x, y, -z, ...rest];
-const mirrorRamp = (r) => ({ x0: -r.x1, x1: -r.x0, z0: -r.z1, z1: -r.z0, h0: r.h1, h1: r.h0, axis: r.axis });
+const mirrorRamp = (r) => ({ x0: -r.x1, x1: -r.x0, z0: -r.z1, z1: -r.z0, h0: r.h1, h1: r.h0, axis: r.axis, base: r.base || 0 });
 const sym = (centerList, halfList) => [...centerList, ...halfList, ...halfList.map(mirror)];
 const symR = (halfRamps) => [...halfRamps, ...halfRamps.map(mirrorRamp)];
 const perimeter = (kind, color, h = 6) => [
@@ -208,65 +208,88 @@ const cityRamps = [
 ];
 
 // ======================= 4. 좀비 레이드: 폐허 도시 =======================
-// 들어갈 수 있는 건물: 문/창문 구멍이 뚫린 벽 + 지붕 + 겉모습용 위층
-// doors: { n: [중앙 기준 오프셋...], s, w, e }, inner: { axis: 'x'|'z', at, door } 내부 칸막이
-function house(cx, cz, w, d, h, color, doors = {}, upper = 0, inner = null) {
-  const t = 0.4, out = [];
+// 2층 + 옥상까지 올라갈 수 있는 건물. 안쪽 경사로(계단)로 1층→2층→옥상
+export const F2 = 3.7, RF = 7.4; // 2층 바닥, 옥상 바닥 높이
+function house2(cx, cz, w, d, color, doors = {}) {
+  const t = 0.4, boxes = [], ramps = [];
   const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
   const seg = (axis, fixed, a, b, y0, y1, c = color) => {
     if (b - a < 0.05 || y1 - y0 < 0.05) return;
-    if (axis === 'x') out.push([(a + b) / 2, y0, fixed, b - a, y1 - y0, t, 'concrete', c]);
-    else out.push([fixed, y0, (a + b) / 2, t, y1 - y0, b - a, 'concrete', c]);
+    if (axis === 'x') boxes.push([(a + b) / 2, y0, fixed, b - a, y1 - y0, t, 'concrete', c]);
+    else boxes.push([fixed, y0, (a + b) / 2, t, y1 - y0, b - a, 'concrete', c]);
   };
-  const wall = (side, axis, fixed, a0, a1) => {
+  const wall = (side, axis, fixed, a0, a1, base, top, useDoors) => {
     const mid = (a0 + a1) / 2, ops = [];
-    for (const off of doors[side] || []) ops.push({ c: mid + off, w: 2.2, door: true });
+    if (useDoors) for (const off of doors[side] || []) ops.push({ c: mid + off, w: 2.2, door: true });
     for (let c = a0 + 2.6; c < a1 - 2; c += 4.6) if (!ops.some((o) => Math.abs(o.c - c) < 2.8)) ops.push({ c, w: 1.6, door: false });
     ops.sort((p, q) => p.c - q.c);
     let cur = a0;
     for (const o of ops) {
       const s0 = o.c - o.w / 2, s1 = o.c + o.w / 2;
-      seg(axis, fixed, cur, s0, 0, h);
-      if (o.door) seg(axis, fixed, s0, s1, 2.4, h);
-      else { seg(axis, fixed, s0, s1, 0, 1.0); seg(axis, fixed, s0, s1, 2.0, h); }
+      seg(axis, fixed, cur, s0, base, top);
+      if (o.door) seg(axis, fixed, s0, s1, base + 2.4, top);
+      else { seg(axis, fixed, s0, s1, base, base + 1.0); seg(axis, fixed, s0, s1, base + 2.0, top); }
       cur = s1;
     }
-    seg(axis, fixed, cur, a1, 0, h);
+    seg(axis, fixed, cur, a1, base, top);
   };
-  wall('n', 'x', z0, x0 - t / 2, x1 + t / 2);
-  wall('s', 'x', z1, x0 - t / 2, x1 + t / 2);
-  wall('w', 'z', x0, z0 + t / 2, z1 - t / 2);
-  wall('e', 'z', x1, z0 + t / 2, z1 - t / 2);
-  if (inner) {
-    const fixed = (inner.axis === 'z' ? cx : cz) + inner.at;
-    const a0 = inner.axis === 'z' ? z0 + t / 2 : x0 + t / 2, a1 = inner.axis === 'z' ? z1 - t / 2 : x1 - t / 2;
-    const dc = (inner.axis === 'z' ? cz : cx) + inner.door;
-    seg(inner.axis, fixed, a0, dc - 1.1, 0, h, 0x8a857c);
-    seg(inner.axis, fixed, dc - 1.1, dc + 1.1, 2.4, h, 0x8a857c);
-    seg(inner.axis, fixed, dc + 1.1, a1, 0, h, 0x8a857c);
-  }
-  out.push([cx, h, cz, w + t, 0.3, d + t, 'concrete', 0x5c5a56]);
-  if (upper > 0) out.push([cx, h + 0.3, cz, w + t, upper, d + t, 'building', color]);
-  return out;
+  const walls = (base, top, useDoors) => {
+    wall('n', 'x', z0, x0 - t / 2, x1 + t / 2, base, top, useDoors);
+    wall('s', 'x', z1, x0 - t / 2, x1 + t / 2, base, top, useDoors);
+    wall('w', 'z', x0, z0 + t / 2, z1 - t / 2, base, top, useDoors);
+    wall('e', 'z', x1, z0 + t / 2, z1 - t / 2, base, top, useDoors);
+  };
+  walls(0, F2 - 0.3, true);
+  walls(F2, RF - 0.3, false);
+  // 바닥판 (구멍 하나 뚫린 판을 최대 4조각으로)
+  const slab = (y, hx0, hx1, hz0, hz1, c) => {
+    const X0 = x0 - t / 2, X1 = x1 + t / 2, Z0 = z0 - t / 2, Z1 = z1 + t / 2;
+    const add = (a0, a1, b0, b1) => { if (a1 - a0 > 0.05 && b1 - b0 > 0.05) boxes.push([(a0 + a1) / 2, y - 0.3, (b0 + b1) / 2, a1 - a0, 0.3, b1 - b0, 'concrete', c]); };
+    add(X0, X1, Z0, hz0); add(X0, X1, hz1, Z1); add(X0, hx0, hz0, hz1); add(hx1, X1, hz0, hz1);
+  };
+  const alongX = w >= d, len = alongX ? w : d, L = Math.min(7, len - 3.4);
+  const mk = (a0, a1, b0, b1, h0, h1, base) => alongX
+    ? { x0: a0, x1: a1, z0: b0, z1: b1, h0, h1, axis: 'x', base }
+    : { x0: b0, x1: b1, z0: a0, z1: a1, h0, h1, axis: 'z', base };
+  const A0 = alongX ? x0 : z0, A1 = alongX ? x1 : z1, B0 = alongX ? z0 : x0, B1 = alongX ? z1 : x1;
+  const r1 = mk(A0 + 1.7, A0 + 1.7 + L, B0 + 0.25, B0 + 2.25, 0, F2, 0);
+  const r2 = mk(A1 - 1.7 - L, A1 - 1.7, B1 - 2.25, B1 - 0.25, RF, F2, F2);
+  ramps.push(r1, r2);
+  const hole = (a0, a1, b0, b1) => alongX ? [a0, a1, b0, b1] : [b0, b1, a0, a1];
+  slab(F2, ...hole(A0 + 0.2, A0 + 1.7 + L, B0 + 0.2, B0 + 2.25), 0x5c5a56);
+  slab(RF, ...hole(A1 - 1.7 - L, A1 - 0.2, B1 - 2.25, B1 - 0.2), 0x55524e);
+  // 옥상 난간
+  const P = 0.9, pt = 0.3;
+  boxes.push([cx, RF, z0 - t / 2 + pt / 2, w + t, P, pt, 'concrete', color], [cx, RF, z1 + t / 2 - pt / 2, w + t, P, pt, 'concrete', color]);
+  boxes.push([x0 - t / 2 + pt / 2, RF, cz, pt, P, d + t - 2 * pt, 'concrete', color], [x1 + t / 2 - pt / 2, RF, cz, pt, P, d + t - 2 * pt, 'concrete', color]);
+  // 가구 (경사로 띠는 피해서 가운데에)
+  const pos = (a, b) => alongX ? [a, b] : [b, a];
+  const ca = alongX ? cx : cz, cb = alongX ? cz : cx, q = len / 4;
+  const [tx, tz] = pos(ca - q, cb), [kx, kz] = pos(ca + q, cb);
+  boxes.push([tx, 0, tz, alongX ? 2 : 1.2, 0.9, alongX ? 1.2 : 2, 'wood', 0x8a6a45]);
+  boxes.push([kx, F2, kz, 1.2, 1.2, 1.2, 'wood', 0xb08550]);
+  boxes.push([kx, RF, kz, 1.2, 1.0, 1.2, 'wood', 0xb08550]);
+  const [p1x, p1z] = pos(ca - q, cb), [p2x, p2z] = pos(ca - q * 0.3, cb);
+  return {
+    boxes, ramps,
+    spawns: [[cx, cz, F2], [cx, cz, RF]],
+    pickups: [[p1x, p1z, F2], [p2x, p2z, RF], [...pos(ca + q * 0.2, cb), 0]],
+  };
 }
 const R1 = 0x8c8478, R2 = 0x75808a, R3 = 0x93806b, WOOD = 0x8a6a45, JB = 0xb9b4a8;
 const raidCenter = [
   [0, 0, 0, 1.4, 1.0, 1.4, 'wood', 0x7a5a30], // 보급 상자
 ];
+const raidHouses = [
+  house2(-44.5, -22, 15, 14, R1, { e: [0], w: [2] }),
+  house2(-30, -27, 10, 8, R2, { e: [0], w: [0] }),
+  house2(-42, 20, 18, 12, R3, { e: [0], w: [0] }),
+  house2(-27.5, 28, 7, 10, R1, { n: [0], s: [0] }),
+  house2(-10.5, -20, 12, 16, R2, { n: [0], s: [2] }),
+  house2(-10.5, 21, 12, 12, R3, { e: [0], w: [0] }),
+];
 const raidHalf = [
-  // 건물 (모두 들어갈 수 있음)
-  ...house(-44, -22, 16, 14, 3.4, R1, { e: [0], s: [-3] }, 6, { axis: 'z', at: 0, door: 3 }),
-  ...house(-30, -27, 8, 8, 3.4, R2, { n: [0], e: [0] }, 3),
-  ...house(-42, 20, 18, 12, 3.4, R3, { n: [-4, 4], s: [0], e: [0] }, 9, { axis: 'z', at: -2, door: -2 }),
-  ...house(-27.5, 29, 7, 8, 3.4, R1, { w: [0], s: [0] }, 4),
-  ...house(-10.5, -20, 12, 16, 3.4, R2, { n: [0], s: [2], w: [3] }, 5, { axis: 'x', at: 0, door: -2 }),
-  ...house(-10.5, 21, 12, 12, 3.4, R3, { s: [0], e: [0], n: [-3] }, 7),
-  // 건물 안 가구 (엄폐물)
-  [-48, 0, -25, 2, 0.9, 1.2, 'wood', WOOD], [-40, 0, -28, 3, 2, 0.6, 'wood', WOOD], [-47, 0, -18, 1.2, 1.2, 1.2, 'wood', 0xb08550],
-  [-46, 0, 18, 2, 0.9, 1.2, 'wood', WOOD], [-37, 0, 23, 0.6, 2, 3, 'wood', WOOD], [-49, 0, 24, 1.2, 1.2, 1.2, 'wood', 0xb08550],
-  [-13, 0, -24, 2, 0.9, 1.2, 'wood', WOOD], [-7, 0, -16, 1.2, 1.2, 1.2, 'wood', 0xb08550],
-  [-13, 0, 24, 2, 0.9, 1.2, 'wood', WOOD], [-7, 0, 18, 0.6, 2, 3, 'wood', WOOD],
-  [-30, 0, -28.5, 2, 0.9, 1, 'wood', WOOD],
+  ...raidHouses.flatMap((h) => h.boxes),
   // 버려진 차량
   ...car(-40, -8, 0x6a2a2a), ...car(-12, -7, 0x3a4a5a), ...car(-21, -14, 0x555555, true), ...car(-21, 17, 0x4a5a3a, true), ...car(-33, 8, 0x8a8a8a),
   [-38, 0, -1.5, 9, 2.8, 2.4, 'car', 0xb08a30],
@@ -281,10 +304,16 @@ const raidHalf = [
   // 가로등
   [-21, 0, -5, 0.25, 4.5, 0.25, 'metal', 0x444444], [-34, 0, 5, 0.25, 4.5, 0.25, 'metal', 0x444444], [-8, 0, -5, 0.25, 4.5, 0.25, 'metal', 0x444444],
 ];
-// 좀비가 나오는 곳 (골목, 맵 가장자리, 건물 안)
-const zHalf = [[-53, -33], [-53, 0], [-53, 33], [-21, -34], [-21, 34], [-48, -22], [-38, 20], [-10.5, -24], [-10.5, 21],
-  [-30, -10], [-30, 11], [-28, -27], [-27.5, 29], [-54, -15], [-54, 15]];
-export const ZOMBIE_SPAWNS = [...zHalf, ...zHalf.map(([x, z]) => [-x, -z])];
+const raidRampsHalf = raidHouses.flatMap((h) => h.ramps);
+// 좀비가 나오는 곳 [x, z, y] (골목, 맵 가장자리, 건물 2층·옥상)
+const zHalf = [[-53, -33, 0], [-53, 0, 0], [-53, 33, 0], [-21, -34, 0], [-21, 34, 0], [-30, -10, 0], [-30, 11, 0], [-54, -15, 0], [-54, 15, 0],
+  [-44.5, -12, 0], [-22.5, -27, 0], ...raidHouses.flatMap((h) => h.spawns)];
+const mirror3 = ([x, z, y]) => [-x, -z, y];
+export const ZOMBIE_SPAWNS = [...zHalf, ...zHalf.map(mirror3)];
+// 아이템(체력팩·수류탄·탄약)이 생기는 곳 [x, z, y]
+const pHalf = [[-40, -12, 0], [-27, -2, 0], [-18, 4, 0], [-50, 3, 0], [-30, 16, 0], [-18, -30, 0], [-46, 31, 0], [-4, 12, 0],
+  ...raidHouses.flatMap((h) => h.pickups)];
+export const PICKUP_POINTS = [[0, -3.5, 0], ...pHalf, ...pHalf.map(mirror3)];
 
 // ======================= 맵 목록 =======================
 export const MAPS = [
@@ -302,7 +331,7 @@ export const MAPS = [
   },
   {
     name: '폐허 도시', raid: true, sky: 0x4d535c, fog: [18, 75], hemi: [0xb8c0cc, 0x3a3630], ground: 'asphalt',
-    boxes: [...perimeter('building', 0x6d6a66, 10), ...sym(raidCenter, raidHalf)], ramps: [],
+    boxes: [...perimeter('building', 0x6d6a66, 10), ...sym(raidCenter, raidHalf)], ramps: symR(raidRampsHalf),
   },
 ];
 export const TDM_MAPS = 3; // 팀 데스매치에서 돌아가는 맵 개수 (항구, 숲, 도시)
@@ -310,14 +339,27 @@ export const TDM_MAPS = 3; // 팀 데스매치에서 돌아가는 맵 개수 (�
 // 덤불은 통과 가능 (총알·이동 모두)
 export const isSolid = (kind) => kind !== 'bush';
 
-// (x, z) 위치의 경사로 높이 (경사로 밖이면 0)
-export function rampHeightIn(ramps, x, z) {
+// (x, z) 위치의 경사로 높이 (경사로 밖이면 0). y를 주면 그 높이에서 밟을 수 있는 경사로만
+export function rampHeightIn(ramps, x, z, y = Infinity) {
   let best = 0;
   for (const r of ramps) {
     if (x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) continue;
     const t = r.axis === 'x' ? (x - r.x0) / (r.x1 - r.x0) : (z - r.z0) / (r.z1 - r.z0);
     const h = r.h0 + (r.h1 - r.h0) * t;
+    if (h > y + 0.6) continue;
     if (h > best) best = h;
   }
   return best;
+}
+// 높이 y, 키 h인 몸이 (x,z)에서 경사로 옆면에 막히는지
+export function rampBlocks(ramps, x, z, y, h, rad = 0.27) {
+  for (const r of ramps) {
+    if ((r.base || 0) >= y + h || Math.max(r.h0, r.h1) <= y + 0.6) continue;
+    for (const [px, pz] of [[x, z], [x - rad, z - rad], [x + rad, z - rad], [x - rad, z + rad], [x + rad, z + rad]]) {
+      if (px < r.x0 || px > r.x1 || pz < r.z0 || pz > r.z1) continue;
+      const t = r.axis === 'x' ? (px - r.x0) / (r.x1 - r.x0) : (pz - r.z0) / (r.z1 - r.z0);
+      if (r.h0 + (r.h1 - r.h0) * t > y + 0.6) return true;
+    }
+  }
+  return false;
 }

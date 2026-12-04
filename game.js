@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
-import { MAPS, isSolid, rampHeightIn, HALF_X, HALF_Z } from './map.js?v=10';
-import { Room } from './room.js?v=10';
+import { MAPS, isSolid, rampHeightIn, rampBlocks, HALF_X, HALF_Z } from './map.js?v=11';
+import { Room } from './room.js?v=11';
 window.__fp7Loaded = true;
 
 // 사지방처럼 저장소가 막힌 브라우저에서도 멈추지 않게
@@ -168,7 +168,7 @@ const solids = [];
 const aabbs = [];
 let curRamps = [];
 let mapIndex = 0;
-const rampHeight = (x, z) => rampHeightIn(curRamps, x, z);
+const rampHeight = (x, z, y) => rampHeightIn(curRamps, x, z, y);
 const groundMat = new THREE.MeshLambertMaterial({ map: GROUND_TEX.harbor });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2), groundMat);
 ground.rotation.x = -Math.PI / 2;
@@ -247,9 +247,9 @@ function loadMap(i) {
     const g = boxGeo(w, 1, d, 2);
     const pos = g.attributes.position;
     for (let k = 0; k < pos.count; k++) {
-      if (pos.getY(k) < 0) { pos.setY(k, 0); continue; }
+      if (pos.getY(k) < 0) { pos.setY(k, r.base || 0); continue; }
       const t = r.axis === 'x' ? (pos.getX(k) + w / 2) / w : (pos.getZ(k) + d / 2) / d;
-      pos.setY(k, Math.max(0.02, r.h0 + (r.h1 - r.h0) * t));
+      pos.setY(k, Math.max((r.base || 0) + 0.02, r.h0 + (r.h1 - r.h0) * t));
     }
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, M.ground === 'grass' ? grassRampMat : rampMat);
@@ -850,7 +850,7 @@ function handle(m) {
       if ((m.map || 0) !== mapIndex) loadMap(m.map || 0);
       gameMode = m.mode || 'tdm'; me.maxHp = m.maxHp || 100;
       if (gameMode === 'raid') {
-        $('scorebar').innerHTML = '<span>좀비 처치 <b id="rKills" class="red">0</b></span><span>보스까지 <b id="rBoss">20</b></span><span>남은 좀비 <b id="rAlive">0</b></span>';
+        $('scorebar').innerHTML = '<span>좀비 처치 <b id="rKills" class="red">0</b></span><span>보스까지 <b id="rBoss">50</b></span><span>남은 좀비 <b id="rAlive">0</b></span>';
         $('teamTxt').innerHTML = '<span class="red">좀비 레이드</span>';
         $('sbRedTitle').textContent = '레이드 대원';
         $('sbBlueCol').style.display = 'none';
@@ -932,6 +932,18 @@ function handle(m) {
       if (!roundOver) { b.style.display = 'block'; setTimeout(() => { if (!roundOver) b.style.display = 'none'; }, 2500); }
       break;
     }
+    case 'pk': addPickup(m); break;
+    case 'pkrm': {
+      removePickup(m.id);
+      if (m.by === myId) beep(m.k === 'hp' ? 520 : 760, 0.08, 0.12, 'triangle');
+      break;
+    }
+    case 'pkclear': clearPickups(); break;
+    case 'heal': me.hp = m.hp; toast('체력 +50'); break;
+    case 'ammo':
+      for (const k in WEAP) me.reserve[k] = WEAP[k].reserve;
+      toast('탄약 보충!');
+      break;
     case 'nades':
       if (m.n > me.nades) toast('수류탄 +1');
       me.nades = m.n;
@@ -1181,7 +1193,10 @@ const zPants = new THREE.MeshLambertMaterial({ color: 0x3b3f4a });
 const zShirts = [0x6b5a4a, 0x4a5a6b, 0x7a4a4a, 0x5a6b4a].map((c) => new THREE.MeshLambertMaterial({ color: c }));
 const zBossSkin = new THREE.MeshLambertMaterial({ color: 0x8a4a3a });
 const zEye = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
-function makeZombie(id, boss) {
+const zJumpSkin = new THREE.MeshLambertMaterial({ color: 0xa8b0a0 });
+const zJumpEye = new THREE.MeshBasicMaterial({ color: 0xffd21a });
+function makeZombie(id, type) {
+  const boss = type === 1, jumper = type === 2;
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
   const parts = [];
@@ -1191,16 +1206,18 @@ function makeZombie(id, boss) {
     if (part) { p.userData.zid = id; p.userData.part = part; parts.push(p); }
     return p;
   };
-  const skin = boss ? zBossSkin : zSkin;
+  const skin = boss ? zBossSkin : jumper ? zJumpSkin : zSkin;
   const legL = add(body, 0.22, 0.8, 0.26, -0.13, 0.8, 0, zPants, 'body', -0.4);
   const legR = add(body, 0.22, 0.8, 0.26, 0.13, 0.8, 0, zPants, 'body', -0.4);
   add(body, 0.6, 0.72, 0.36, 0, 1.16, 0, boss ? zBossSkin : zShirts[id % 4], 'body');
   const head = add(body, 0.34, 0.34, 0.34, 0, 1.72, -0.05, skin, 'head');
   const arms = add(body, 0.74, 0.14, 0.7, 0, 1.38, -0.35, skin, 'body');
   if (boss) { add(head, 0.07, 0.05, 0.02, -0.08, 0.03, -0.18, zEye); add(head, 0.07, 0.05, 0.02, 0.08, 0.03, -0.18, zEye); }
-  if (boss) root.scale.setScalar(1.8);
+  if (jumper) { add(head, 0.07, 0.05, 0.02, -0.08, 0.03, -0.18, zJumpEye); add(head, 0.07, 0.05, 0.02, 0.08, 0.03, -0.18, zJumpEye); body.rotation.x = 0.25; }
+  if (boss) root.scale.setScalar(3);
+  if (jumper) root.scale.set(0.62, 0.7, 0.62);
   scene.add(root);
-  return { root, body, parts, legL, legR, arms, head, boss, tx: 0, tz: 0, tyaw: 0, walk: 0, speed: 0, fresh: true, dying: 0, groanT: 2 + Math.random() * 6 };
+  return { root, body, parts, legL, legR, arms, head, boss, jumper, tx: 0, ty: 0, tz: 0, tyaw: 0, walk: 0, speed: 0, fresh: true, dying: 0, groanT: 2 + Math.random() * 6 };
 }
 function removeZombie(id) {
   const z = zombies.get(id);
@@ -1219,7 +1236,7 @@ function sfxGroan(z, loud = 1) {
   if (!actx) return;
   const sp = spatial(z.root.position);
   if (sp.d > 30) return;
-  const out = outNode(sp.pan, 0.25, sp.lp), v = sp.vol * loud, base = z.boss ? 55 : 85 + Math.random() * 40;
+  const out = outNode(sp.pan, 0.25, sp.lp), v = sp.vol * loud, base = z.boss ? 45 : z.jumper ? 160 + Math.random() * 60 : 85 + Math.random() * 40;
   tone({ vol: 0.12 * v, dur: z.boss ? 1.4 : 0.9, f0: base * 1.3, f1: base, type: 'sawtooth', out });
   noiseHit({ vol: 0.08 * v, dur: z.boss ? 1.2 : 0.7, type: 'bandpass', f0: base * 6, f1: base * 3, q: 3, out });
 }
@@ -1227,13 +1244,13 @@ function updateZombies(dt, list) {
   if (list) {
     const seen = new Set();
     let boss = -1;
-    for (const [id, x, zz, yaw, isBoss, hp, spd] of list) {
+    for (const [id, x, zz, yaw, type, hp, spd, y = 0] of list) {
       seen.add(id);
       let z = zombies.get(id);
-      if (!z) { z = makeZombie(id, !!isBoss); zombies.set(id, z); }
-      z.tx = x; z.tz = zz; z.tyaw = yaw; z.speed = spd;
-      if (z.fresh) { z.root.position.set(x, 0, zz); z.body.rotation.y = yaw; z.fresh = false; }
-      if (isBoss) boss = Math.max(boss, hp);
+      if (!z) { z = makeZombie(id, type); zombies.set(id, z); }
+      z.tx = x; z.ty = y; z.tz = zz; z.tyaw = yaw; z.speed = spd;
+      if (z.fresh) { z.root.position.set(x, y, zz); z.body.rotation.y = yaw; z.fresh = false; }
+      if (type === 1) boss = Math.max(boss, hp);
     }
     for (const [id, z] of zombies) if (!seen.has(id) && !z.dying) removeZombie(id);
     bossHp = boss;
@@ -1244,12 +1261,13 @@ function updateZombies(dt, list) {
     if (z.dying) {
       z.dying += dt;
       z.root.rotation.x += (Math.PI / 2 - z.root.rotation.x) * Math.min(1, dt * 5);
-      z.root.position.y = Math.max(-0.2, z.root.position.y - dt * 0.1);
+      z.root.position.y -= dt * 0.1;
       if (z.dying > 2) removeZombie(id);
       continue;
     }
     z.root.position.x += (z.tx - z.root.position.x) * k;
     z.root.position.z += (z.tz - z.root.position.z) * k;
+    z.root.position.y += (z.ty - z.root.position.y) * k;
     let dy = z.tyaw - z.body.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     z.body.rotation.y += dy * k;
     z.walk += dt * z.speed * 2.5;
@@ -1260,6 +1278,40 @@ function updateZombies(dt, list) {
     z.groanT -= dt;
     if (z.groanT <= 0) { z.groanT = 3 + Math.random() * 6; sfxGroan(z); }
   }
+}
+
+// ================= 파밍 아이템 (체력팩·수류탄·탄약) =================
+const pickups = new Map();
+const PK_BEAM = { hp: 0x40ff60, nade: 0xff9a30, ammo: 0xffe060 };
+function addPickup(m) {
+  if (pickups.has(m.id)) return;
+  const g = new THREE.Group(), item = new THREE.Group();
+  g.add(item);
+  const mk = (geo, color, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.25 })); o.position.set(x, y, z); item.add(o); return o; };
+  if (m.k === 'hp') {
+    mk(new THREE.BoxGeometry(0.5, 0.32, 0.36), 0xe8e8e8);
+    mk(new THREE.BoxGeometry(0.3, 0.08, 0.02), 0xd02020, 0, 0, 0.19); mk(new THREE.BoxGeometry(0.08, 0.24, 0.02), 0xd02020, 0, 0, 0.19);
+  } else if (m.k === 'nade') {
+    mk(new THREE.SphereGeometry(0.16, 10, 8), 0x4a6a2a); mk(new THREE.BoxGeometry(0.08, 0.12, 0.08), 0x888888, 0, 0.18, 0);
+  } else {
+    mk(new THREE.BoxGeometry(0.55, 0.3, 0.32), 0x4a5a3a); mk(new THREE.BoxGeometry(0.12, 0.2, 0.06), 0xc9a227, -0.1, 0.22, 0); mk(new THREE.BoxGeometry(0.12, 0.2, 0.06), 0xc9a227, 0.1, 0.22, 0);
+  }
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, 2.2, 10, 1, true), new THREE.MeshBasicMaterial({ color: PK_BEAM[m.k], transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+  beam.position.y = 1.1; g.add(beam);
+  g.position.set(m.x, m.y, m.z);
+  scene.add(g);
+  pickups.set(m.id, { g, item, t: Math.random() * 6 });
+}
+function removePickup(id) {
+  const p = pickups.get(id);
+  if (!p) return;
+  scene.remove(p.g);
+  p.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  pickups.delete(id);
+}
+function clearPickups() { for (const id of [...pickups.keys()]) removePickup(id); }
+function updatePickups(dt) {
+  for (const p of pickups.values()) { p.t += dt; p.item.rotation.y = p.t * 1.8; p.item.position.y = 0.45 + Math.sin(p.t * 2.5) * 0.08; }
 }
 
 // ================= 수류탄 =================
@@ -1297,7 +1349,7 @@ function updateNades(dt) {
     for (const ax of ['x', 'y', 'z']) {
       const old = n.pos[ax];
       n.pos[ax] += n.vel[ax] * dt;
-      const floor = rampHeight(n.pos.x, n.pos.z) + 0.09;
+      const floor = rampHeight(n.pos.x, n.pos.z, n.pos.y) + 0.09;
       let bounce = inBox(n.pos);
       if (!bounce && n.pos.y < floor) {
         if (ax === 'y' || floor - n.pos.y < 0.15) n.pos.y = floor; // 바닥에 닿거나 완만한 경사를 굴러 올라감
@@ -1349,9 +1401,9 @@ function overlaps(b, h) {
 }
 const STEP = 0.45; // 이 높이 이하 턱은 자동으로 올라감
 // 몸 크기(발 네 모서리 + 가운데) 기준 경사로 높이
-function footH(x, z) {
+function footH(x, z, y = me.pos.y) {
   const r = R * 0.9;
-  return Math.max(rampHeight(x, z), rampHeight(x - r, z - r), rampHeight(x + r, z - r), rampHeight(x - r, z + r), rampHeight(x + r, z + r));
+  return Math.max(rampHeight(x, z, y), rampHeight(x - r, z - r, y), rampHeight(x + r, z - r, y), rampHeight(x - r, z + r, y), rampHeight(x + r, z + r, y));
 }
 function moveAxis(axis, amt, h) {
   if (amt === 0) return;
@@ -1374,7 +1426,7 @@ function moveAxis(axis, amt, h) {
     }
   }
   // 경사로 옆면(높은 쪽)으로는 못 걸어 들어감
-  if (axis !== 'y' && footH(me.pos.x, me.pos.z) - me.pos.y > 0.6) me.pos[axis] = before;
+  if (axis !== 'y' && rampBlocks(curRamps, me.pos.x, me.pos.z, me.pos.y, h, R * 0.9)) me.pos[axis] = before;
 }
 function canStand() { return !aabbs.some((b) => overlaps(b, H)); }
 
@@ -1533,6 +1585,7 @@ function loop() {
 
     updateAvatars(dt);
     updateZombies(dt);
+    updatePickups(dt);
     updateNades(dt);
     me.nadeCool -= dt;
 
