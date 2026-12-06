@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIXEL KICK - 픽셀 축구</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Do+Hyeon&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f0a; color: #fff; user-select: none;
+    font-family: 'Do Hyeon', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; }
+  #stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); --u: 2px; }
+  #c { width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .px { font-family: 'Press Start 2P', monospace; }
+
+  /* HUD */
+  #hud { position: absolute; inset: 0; pointer-events: none; }
+  #hud.hide { display: none; }
+  #sb { position: absolute; top: calc(var(--u) * 6); left: 50%; transform: translateX(-50%); display: flex; align-items: center;
+    gap: calc(var(--u) * 4); background: #8c2a1c; border: calc(var(--u)) solid #3a0f08; border-radius: calc(var(--u) * 8);
+    padding: calc(var(--u) * 2) calc(var(--u) * 6); font-size: calc(var(--u) * 7); white-space: nowrap; box-shadow: 0 calc(var(--u)*2) 0 rgba(0,0,0,.35); }
+  #sb .bd { width: calc(var(--u) * 10); height: calc(var(--u) * 10); border-radius: 50%; border: calc(var(--u)) solid #fff; }
+  #bdA { background: repeating-linear-gradient(90deg, #f2c230 0 25%, #1d1d1d 25% 50%); }
+  #bdB { background: linear-gradient(90deg, #e03a3a 50%, #f4f4f4 50%); }
+  #score { background: #5a170d; padding: calc(var(--u) * 2) calc(var(--u) * 6); border-radius: calc(var(--u) * 4); }
+  #clock { position: absolute; top: calc(var(--u) * 24); left: 50%; transform: translateX(-50%); font-size: calc(var(--u) * 6);
+    background: rgba(0,0,0,.45); padding: calc(var(--u) * 2) calc(var(--u) * 4); border-radius: calc(var(--u) * 3); }
+  .pl { position: absolute; bottom: calc(var(--u) * 6); font-size: calc(var(--u) * 5.5); text-shadow: calc(var(--u)*.6) calc(var(--u)*.6) 0 #000; }
+  #plA { left: calc(var(--u) * 10); } #plB { right: calc(var(--u) * 10); text-align: right; }
+  .pl .bar { width: calc(var(--u) * 48); height: calc(var(--u) * 4); background: #333; border: calc(var(--u)*.6) solid #111; margin-bottom: calc(var(--u) * 2); }
+  .pl.r .bar { margin-left: auto; }
+  .pl .bar i { display: block; height: 100%; width: 0; }
+  .pl .pw i { background: #f4f4f4; } .pl .st i { background: #3ed6c9; }
+  .pl .who { opacity: .85; font-size: calc(var(--u) * 4.5); margin-bottom: calc(var(--u)*2); }
+  #banner { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-size: calc(var(--u) * 18); color: #ffe14a;
+    text-shadow: calc(var(--u)*1.5) calc(var(--u)*1.5) 0 #7a2b00, 0 0 calc(var(--u)*6) rgba(0,0,0,.6); pointer-events: none; opacity: 0; transition: opacity .2s; }
+  #banner.on { opacity: 1; animation: pop .45s ease-out; }
+  #banner small { display: block; font-size: .35em; color: #fff; margin-top: .6em; }
+  @keyframes pop { from { transform: scale(1.6); } to { transform: scale(1); } }
+  #net { position: absolute; top: calc(var(--u)*6); right: calc(var(--u)*6); font-size: calc(var(--u)*4.5); background: rgba(0,0,0,.5); padding: calc(var(--u)*2) calc(var(--u)*3); border-radius: calc(var(--u)*2); display: none; }
+
+  /* Menu */
+  #menu { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 18, 6, .45); }
+  #menu.hide { display: none; }
+  .panel { width: min(440px, 92%); background: #12301a; border: 4px solid #0a1a0e; outline: 4px solid #f2c230; border-radius: 6px;
+    padding: 22px 26px; box-shadow: 0 12px 0 rgba(0,0,0,.4); display: none; max-height: 94%; overflow: auto; }
+  .panel.on { display: block; }
+  h1 { margin: 0 0 4px; font-size: 26px; color: #f2c230; text-shadow: 3px 3px 0 #6b3d00; letter-spacing: 1px; line-height: 1.3; }
+  .sub { color: #a9cfae; font-size: 17px; margin-bottom: 16px; }
+  .btn { display: block; width: 100%; padding: 11px; margin-top: 10px; font: inherit; font-size: 20px; border: 0; border-radius: 4px; cursor: pointer;
+    background: #f2c230; color: #201600; box-shadow: 0 4px 0 #8a6a00; }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #8a6a00; }
+  .btn.alt { background: #2c5a37; color: #fff; box-shadow: 0 4px 0 #173a20; }
+  .btn:focus-visible, .seg button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .opt { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 17px; color: #cfe7d2; gap: 10px; }
+  .seg { display: flex; gap: 4px; }
+  .seg button { font: inherit; font-size: 16px; padding: 6px 10px; border: 0; border-radius: 3px; background: #1d4528; color: #cfe7d2; cursor: pointer; }
+  .seg button.on { background: #f2c230; color: #201600; }
+  .code { font-size: 30px; letter-spacing: 6px; text-align: center; padding: 14px; background: #0a1a0e; border-radius: 4px; color: #ffe14a; margin: 8px 0; }
+  .status { min-height: 24px; margin-top: 10px; color: #ffd08a; font-size: 17px; }
+  .status.err { color: #ff8a7a; }
+  input[type=text] { width: 100%; font: inherit; font-size: 26px; text-transform: uppercase; letter-spacing: 6px; text-align: center; padding: 10px;
+    border-radius: 4px; border: 3px solid #2c5a37; background: #0a1a0e; color: #ffe14a; outline: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; }
+  td { padding: 5px 4px; border-bottom: 1px solid #1f4428; vertical-align: top; }
+  td:first-child { white-space: nowrap; width: 1%; padding-right: 10px; }
+  kbd { display: inline-block; min-width: 22px; text-align: center; background: #e9e9e9; color: #111; border-radius: 3px; padding: 1px 5px; box-shadow: 0 2px 0 #888; font-family: inherit; }
+  .atk { color: #9ef08a; } .def { color: #ffe36b; }
+  .note { font-size: 14px; color: #8fb596; margin-top: 12px; line-height: 1.5; }
+  .big { font-size: 40px; text-align: center; margin: 6px 0 2px; }
+  a { color: #ffe14a; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="400" height="225"></canvas>
+  <div id="hud" class="hide">
+    <div id="sb" class="px"><i class="bd" id="bdA"></i><span id="nA">TGR</span><span id="score">0 - 0</span><span id="nB">RVR</span><i class="bd" id="bdB"></i></div>
+    <div id="clock" class="px">0'</div>
+    <div class="pl px" id="plA"><div class="who" id="whoA"></div><div class="bar pw"><i id="pwA"></i></div><div class="bar st"><i id="stA"></i></div><span id="nmA"></span></div>
+    <div class="pl r px" id="plB"><div class="who" id="whoB"></div><div class="bar pw"><i id="pwB"></i></div><div class="bar st"><i id="stB"></i></div><span id="nmB"></span></div>
+    <div id="banner" class="px"></div>
+    <div id="net"></div>
+  </div>
+
+  <div id="menu">
+    <div class="panel on" id="pMain">
+      <h1 class="px">PIXEL KICK</h1>
+      <div class="sub">6 대 6 픽셀 축구 · 친구와 초대코드로 대결</div>
+      <button class="btn" id="bSolo">혼자 하기 (vs 컴퓨터)</button>
+      <button class="btn" id="bHost">방 만들기 (초대코드)</button>
+      <button class="btn alt" id="bJoin">코드로 참가하기</button>
+      <button class="btn alt" id="bHelp">조작법</button>
+      <div class="opt">경기 시간 <div class="seg" id="segTime"><button data-v="3">3분</button><button data-v="5" class="on">5분</button><button data-v="8">8분</button></div></div>
+      <div class="opt">컴퓨터 난이도 <div class="seg" id="segDiff"><button data-v="easy">쉬움</button><button data-v="normal" class="on">보통</button><button data-v="hard">어려움</button></div></div>
+      <div class="note">키보드 방향키 + FC 온라인과 같은 키 배치(D 슛, S 패스, W 스루패스, A 로빙, E 질주…)</div>
+    </div>
+
+    <div class="panel" id="pHost">
+      <h1 class="px">ROOM</h1>
+      <div class="sub">이 초대코드를 친구에게 보내세요</div>
+      <div class="code px" id="hostCode">······</div>
+      <button class="btn alt" id="bCopy">코드 복사</button>
+      <div class="status" id="hostStatus">초대 서버에 연결 중...</div>
+      <div class="note">방장 = 노랑 TIGERS (왼쪽 → 오른쪽 공격), 친구 = 빨강 ROVERS. 경기 시간은 방장 설정을 따라요.</div>
+      <button class="btn alt" id="bHostBack">취소</button>
+    </div>
+
+    <div class="panel" id="pJoin">
+      <h1 class="px">JOIN</h1>
+      <div class="sub">친구에게 받은 6자리 초대코드</div>
+      <input type="text" id="joinCode" maxlength="6" autocomplete="off" spellcheck="false" placeholder="ABC123">
+      <button class="btn" id="bJoinGo">참가</button>
+      <div class="status" id="joinStatus"></div>
+      <button class="btn alt" id="bJoinBack">뒤로</button>
+    </div>
+
+    <div class="panel" id="pHelp">
+      <h1 class="px">CONTROLS</h1>
+      <div class="sub"><span class="atk">● 공격 시</span> &nbsp; <span class="def">● 수비 시</span></div>
+      <table>
+        <tr><td><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></td><td>이동</td></tr>
+        <tr><td><kbd>D</kbd></td><td><span class="atk">슛 (길게 눌러 파워) / 발리슛</span><br><span class="def">스탠딩 태클</span></td></tr>
+        <tr><td><kbd>S</kbd></td><td><span class="atk">짧은 패스 / 패스 요청</span><br><span class="def">선수 변경</span></td></tr>
+        <tr><td><kbd>W</kbd></td><td><span class="atk">스루패스 / 스루패스 요청</span><br><span class="def">골키퍼 전진</span></td></tr>
+        <tr><td><kbd>A</kbd></td><td><span class="atk">로빙패스 · 크로스 (길게 눌러 거리) / 걷어내기</span><br><span class="def">슬라이딩 태클</span></td></tr>
+        <tr><td><kbd>E</kbd></td><td>전력 질주 (스태미나 소모)</td></tr>
+        <tr><td><kbd>Q</kbd></td><td><span class="atk">개인기 (짧은 가속 + 태클 회피)</span><br><span class="def">수비 도움 요청 (동료 압박)</span></td></tr>
+        <tr><td><kbd>Z</kbd></td><td><span class="atk">감아차기 (세밀한 슛)</span></td></tr>
+        <tr><td><kbd>C</kbd></td><td><span class="atk">+방향: 치고 달리기</span><br><span class="def">견제 (붙어서 막기 · 공 빼앗기)</span></td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>일시정지 (혼자 하기)</td></tr>
+      </table>
+      <div class="note">슛할 때 ↑/↓를 같이 누르면 골대 위/아래 구석을 노려요. 파워 게이지를 꽉 채우면 공이 뜰 수 있어요.</div>
+      <button class="btn alt" id="bHelpBack">뒤로</button>
+    </div>
+
+    <div class="panel" id="pPause">
+      <h1 class="px">PAUSE</h1>
+      <button class="btn" id="bResume">계속하기</button>
+      <button class="btn alt" id="bHelp2">조작법</button>
+      <button class="btn alt" id="bQuit">메뉴로 나가기</button>
+    </div>
+
+    <div class="panel" id="pResult">
+      <h1 class="px">FULL TIME</h1>
+      <div class="big px" id="resScore">0 - 0</div>
+      <div class="sub" id="resText" style="text-align:center"></div>
+      <button class="btn" id="bAgain">다시 하기</button>
+      <button class="btn alt" id="bResQuit">메뉴로</button>
+      <div class="status" id="resStatus"></div>
+    </div>
+
+    <div class="panel" id="pMsg">
+      <h1 class="px">!</h1>
+      <div class="sub" id="msgText"></div>
+      <button class="btn alt" id="bMsgOk">확인</button>
+    </div>
+  </div>
+</div>
+<script src="../vendor/peerjs.min.js?v=5"></script>
+<script src="game.js?v=1"></script>
+</body>
+</html>
