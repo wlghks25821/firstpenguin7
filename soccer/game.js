@@ -2,7 +2,7 @@
 'use strict';
 (() => {
 const $ = (id) => document.getElementById(id);
-const VERSION = 'v2';                          // shown on the menu; bump on every release
+const VERSION = 'v3';                          // shown on the menu; bump on every release
 const VW = 400, VH = 225;                       // internal pixel resolution
 const FW = 1100, FH = 700;                      // field size (world units)
 const GH = 96, GD = 24, CB = 26;                // goal mouth width, depth, crossbar height
@@ -61,7 +61,7 @@ function newGame(mode, opts) {
     ball: { x: FW / 2, y: FH / 2, z: 0, vx: 0, vy: 0, vz: 0, curve: 0, owner: null, lastTeam: 0, lastKicker: null, receiver: null },
     score: [0, 0], time: 0, state: 'kickoff', sp: null, goalT: 0, concede: 0,
     ctrl: mode === 'solo' ? [KO, -1] : mode === 'host' ? [KO, KO] : [-1, -1],
-    bits: [0, 0], prev: [0, 0], chg: [0, 0], chgKey: [0, 0], buf: [null, null], stam: [1, 1], req: [null, null],
+    bits: [0, 0], prev: [0, 0], chg: [0, 0], chgKey: [0, 0], buf: [null, null], aim: [-1, -1], stam: [1, 1], req: [null, null],
     help: [false, false], gkRush: [false, false], chaser: [null, null], autoSw: [0, 0], ev: [],
   };
   for (let t = 0; t < 2; t++) for (let i = 0; i < N; i++) {
@@ -207,13 +207,14 @@ function passTo(p, m, kind, err = 1, pw = .45) {
   if (g.ctrl[p.team] === p.idx && m.role !== 'gk') setCtrl(p.team, m.idx);
 }
 
-function pass(p, dx, dy, kind, pw = .45) {
-  const m = pickMate(p, dx, dy, 50 + pw * 380);
+function pass(p, dx, dy, kind, pw = .45, aim = -1) {
+  const m = aim > 0 ? P(p.team, aim) : pickMate(p, dx, dy, 50 + pw * 380);
   if (!m) { const a = dx || dy ? Math.atan2(dy, dx) : p.f; const s = 160 + pw * 260; kick(p, Math.cos(a) * s, Math.sin(a) * s, 0); return; }
   passTo(p, m, kind, .6, pw);
 }
 
-function lobPass(p, dx, dy, pw) {
+function lobPass(p, dx, dy, pw, aim = -1) {
+  if (aim > 0) { passTo(p, P(p.team, aim), 'lob', .8); return; }
   const m = pickMate(p, dx, dy, 120 + pw * 380);
   const a = dx || dy ? Math.atan2(dy, dx) : p.f;
   if (m && (pw < .85 || Math.abs(Math.atan2(m.y - p.y, m.x - p.x) - a) < 1)) { passTo(p, m, 'lob', .8); return; }
@@ -302,18 +303,24 @@ function human(t, dt) {
 
   // a kick released while the pass was still travelling fires on the first touch (one-touch play)
   if (g.buf[t]) { g.buf[t].t -= dt; if (g.buf[t].t <= 0 || (own && !mine)) g.buf[t] = null; }
-  if (mine && g.buf[t]) { const bf = g.buf[t]; g.buf[t] = null; doKick(p, bf.k, bf.pw, bf.dx, bf.dy, sp); return; }
+  if (mine && g.buf[t]) { const bf = g.buf[t]; g.buf[t] = null; g.aim[t] = -1; doKick(p, bf.k, bf.pw, bf.dx, bf.dy, sp, bf.aim); return; }
   const near = !own && dist(p, ball) < 20 && ball.z < 26 && p.kickCd <= 0;
   const incoming = !own && ball.receiver === p;
   const canCharge = mine || near || incoming;
   if (canCharge) for (const k of KICKS) if (pr(k)) { g.chg[t] = 0; g.chgKey[t] = k; }
   const ck = g.chgKey[t];
   if (ck && !canCharge && !hd(ck)) { g.chgKey[t] = 0; g.chg[t] = 0; }
-  if (ck && hd(ck)) g.chg[t] = Math.min(1, g.chg[t] + dt * 1.15);
+  if (ck && hd(ck)) g.chg[t] = Math.min(1, g.chg[t] + dt * 1.8);
+  const isPass = ck === B.PASS || ck === B.THRU || ck === B.LOB;
+  if (isPass && canCharge && (hd(ck) || rl(ck))) {
+    // cursor follows the arrow keys while held; the released frame keeps the last target unless a direction is still pressed
+    const a = aimFor(p, ck, Math.max(.12, g.chg[t]), dx, dy);
+    if (hd(ck) || dl || g.aim[t] < 0) g.aim[t] = a;
+  } else if (!g.buf[t]) g.aim[t] = -1;
   if (ck && rl(ck)) {
-    const pw = Math.max(.12, g.chg[t]); g.chgKey[t] = 0; g.chg[t] = 0;
-    if (mine || near) { doKick(p, ck, pw, dx, dy, sp); return; }
-    if (incoming) g.buf[t] = { k: ck, pw, dx, dy, t: 1.5 };
+    const pw = Math.max(.12, g.chg[t]), aim = isPass ? g.aim[t] : -1; g.chgKey[t] = 0; g.chg[t] = 0;
+    if (mine || near) { g.aim[t] = -1; doKick(p, ck, pw, dx, dy, sp, aim); return; }
+    if (incoming) g.buf[t] = { k: ck, pw, dx, dy, aim, t: 1.5 };
   }
   if (mine) {
     if (!sp && pr(B.SKL) && p.skillCd <= 0) { p.skill = .4; p.skillCd = 1.6; emit('s'); }
@@ -352,11 +359,22 @@ function human(t, dt) {
 }
 
 const KICKS = [B.SHOOT, B.FIN, B.LOB, B.PASS, B.THRU];
-function doKick(p, k, pw, dx, dy, sp) {
+// teammate the pass cursor points at while a pass key is held (-1 = none / open space)
+function aimFor(p, k, pw, dx, dy) {
+  if (k === B.PASS || k === B.THRU) { const m = pickMate(p, dx, dy, 50 + pw * 380); return m ? m.idx : -1; }
+  if (k === B.LOB) {
+    const m = pickMate(p, dx, dy, 120 + pw * 380); if (!m) return -1;
+    const a = dx || dy ? Math.atan2(dy, dx) : p.f;
+    let da = Math.abs(Math.atan2(m.y - p.y, m.x - p.x) - a); if (da > Math.PI) da = Math.PI * 2 - da;
+    return pw < .85 || da < 1 ? m.idx : -1;
+  }
+  return -1;
+}
+function doKick(p, k, pw, dx, dy, sp, aim = -1) {
   const throwIn = sp && G.sp && G.sp.kind === 'throw';
-  if (k === B.PASS) pass(p, dx, dy, 'short', pw);
-  else if (k === B.THRU) pass(p, dx, dy, 'through', pw);
-  else if (k === B.LOB || throwIn) lobPass(p, dx, dy, pw);
+  if (k === B.PASS) pass(p, dx, dy, 'short', pw, aim);
+  else if (k === B.THRU) pass(p, dx, dy, 'through', pw, aim);
+  else if (k === B.LOB || throwIn) lobPass(p, dx, dy, pw, aim);
   else shoot(p, pw, dy, k === B.FIN, G.ball.owner === p ? .8 : 1.1);
 }
 
@@ -666,8 +684,8 @@ function pickup() {
   for (const p of g.players) {
     if (p.kickCd > 0 || p.stun > 0 || p.slide > 0) continue;
     const isGk = p.role === 'gk' && inBox(p, p.team);
-    const r = isGk ? (p.dive > 0 ? 22 : 15) : (ball.receiver === p ? 11 : 9);
-    if (ball.z > (isGk ? CB + 8 : 14)) continue;
+    const r = isGk ? (p.dive > 0 ? 22 : 15) : (ball.receiver === p ? 15 : 9);
+    if (ball.z > (isGk ? CB + 8 : ball.receiver === p ? 24 : 14)) continue;
     const d = dist(p, ball);
     if (d < r && d < bd) { bd = d; best = p; }
   }
@@ -947,6 +965,39 @@ function render(view, dt) {
     ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(sx - 4, sy); ctx.lineTo(sx + 4, sy); ctx.lineTo(sx, sy + 4); ctx.fill();
     if (off) { R(sx - 1, sy - 4, 2, 2, c); }
   }
+  // pass cursor (while a pass key is held) and the locked receiver (while the pass travels)
+  const blink = Math.floor(performance.now() / 120) % 2;
+  for (let t = 0; t < 2; t++) {
+    if (view.ctrl[t] < 0) continue;
+    const c = TEAMS[t].ind, aim = view.aim ? view.aim[t] : -1;
+    if (aim > 0) {
+      const q = view.players[t * N + aim], from = view.players[t * N + view.ctrl[t]];
+      const qx = Math.round(q.x - cam.x), qy = Math.round(q.y - cam.y);
+      if (from !== q) {
+        const fx = from.x - cam.x, fy = from.y - cam.y, d = Math.hypot(qx - fx, qy - fy), n = Math.floor(d / 6);
+        for (let i = 1; i < n; i++) if ((i + blink) % 2) { const x = Math.round(fx + (qx - fx) * i / n), y = Math.round(fy + (qy - fy) * i / n); R(x - 1, y, 3, 2, '#000'); R(x, y, 2, 1, c); }
+      }
+      if (qx < 8 || qx > VW - 8 || qy < 14 || qy > VH - 4) {   // target off screen: pointer at the edge
+        const ex = clamp(qx, 8, VW - 8), ey = clamp(qy - 8, 8, Math.abs(clamp(qx, 8, VW - 8) - VW / 2) < 40 ? VH - 52 : VH - 8), a = Math.atan2(qy - 8 - ey, qx - ex) || Math.atan2(qy - from.y + cam.y, qx - from.x + cam.x);
+        const pt = (r, da) => [ex + Math.cos(a + da) * r, ey + Math.sin(a + da) * r];
+        ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(...pt(7, 0)); ctx.lineTo(...pt(6, 2.4)); ctx.lineTo(...pt(6, -2.4)); ctx.fill();
+        ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(...pt(5 + blink, 0)); ctx.lineTo(...pt(4, 2.4)); ctx.lineTo(...pt(4, -2.4)); ctx.fill();
+      }
+      const o = 9 + blink;                                  // corner brackets around the target
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const cx = qx + sx * o, cy = qy - 8 + sy * (o + 2);
+        R(cx - (sx > 0 ? 2 : 0), cy, 3, 1, '#000'); R(cx, cy - (sy > 0 ? 2 : 0), 1, 3, '#000');
+        R(cx - (sx > 0 ? 2 : 0), cy - sy, 3, 1, c); R(cx - sx, cy - (sy > 0 ? 2 : 0), 1, 3, c);
+      }
+    }
+  }
+  if (view.rc >= 0 || (view.ball.receiver && view.ctrl[view.ball.receiver.team] >= 0)) {
+    const q = view.rc >= 0 ? view.players[view.rc] : view.ball.receiver;
+    if (q && view.ctrl[q.team] >= 0) {
+      const r = 7 + (Math.floor(performance.now() / 90) % 3);
+      ctx.strokeStyle = TEAMS[q.team].ind; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(Math.round(q.x - cam.x) + .5, Math.round(q.y - cam.y), r, r * .45, 0, 0, 7); ctx.stroke();
+    }
+  }
   // power gauge under the player while a kick key is held
   const GC = { [B.SHOOT]: '#ff6a3d', [B.FIN]: '#c58bff', [B.PASS]: '#7cf07a', [B.THRU]: '#4fe3ff', [B.LOB]: '#ffe14a' };
   for (let t = 0; t < 2; t++) {
@@ -1115,7 +1166,7 @@ function makeView(min) {
   const players = [];
   for (let t = 0; t < 2; t++) for (let i = 0; i < N; i++) players.push({ team: t, idx: i, role: ROLES[i], name: TEAMS[t].names[i], num: NUMS[i],
     skin: SKIN[(i + t * 3) % 6], hair: HAIR[(i * 2 + t) % 6], x: FW / 2, y: FH / 2, tx: FW / 2, ty: FH / 2, f: 0, slide: 0, sd: 0, stun: 0, skill: 0, dive: 0, tk: 0, trap: 0, anim: 0, spd: 0 });
-  return { players, ball: { x: FW / 2, y: FH / 2, z: 0, tx: FW / 2, ty: FH / 2, tz: 0, vx: 0, vy: 0 }, score: [0, 0], time: 0, dur: min * 60, ctrl: [KO, KO], chg: [0, 0], ck: [0, 0], stam: [1, 1], state: 'kickoff', got: false };
+  return { players, ball: { x: FW / 2, y: FH / 2, z: 0, tx: FW / 2, ty: FH / 2, tz: 0, vx: 0, vy: 0 }, score: [0, 0], time: 0, dur: min * 60, ctrl: [KO, KO], chg: [0, 0], ck: [0, 0], aim: [-1, -1], rc: -1, stam: [1, 1], state: 'kickoff', got: false };
 }
 
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -1125,7 +1176,7 @@ function snapshot() {
     (q.slide > 0 ? 1 : 0) | (q.stun > .25 ? 2 : 0) | (q.skill > 0 ? 4 : 0) | (q.dive > 0 ? 8 : 0) | (q.tk > 0 ? 16 : 0) | (q.trap > 0 ? 32 : 0));
   const b = g.ball;
   const s = { t: 's', p, b: [r1(b.x), r1(b.y), r1(b.z), Math.round(b.vx), Math.round(b.vy)], sc: g.score, tm: Math.round(g.time * 10) / 10,
-    st: g.state, c: g.ctrl, ch: [Math.round(g.chg[0] * 100) / 100, Math.round(g.chg[1] * 100) / 100], ck: g.chgKey, sm: [Math.round(g.stam[0] * 100) / 100, Math.round(g.stam[1] * 100) / 100], ev: g.ev };
+    st: g.state, c: g.ctrl, ch: [Math.round(g.chg[0] * 100) / 100, Math.round(g.chg[1] * 100) / 100], ck: g.chgKey, aim: g.aim, rc: g.ball.receiver ? g.ball.receiver.team * N + g.ball.receiver.idx : -1, sm: [Math.round(g.stam[0] * 100) / 100, Math.round(g.stam[1] * 100) / 100], ev: g.ev };
   g.ev = [];
   return s;
 }
@@ -1143,7 +1194,7 @@ function applySnap(s) {
   const b = v.ball; b.tx = s.b[0]; b.ty = s.b[1]; b.tz = s.b[2]; b.vx = s.b[3]; b.vy = s.b[4];
   if (!v.got) { b.x = b.tx; b.y = b.ty; b.z = b.tz; }
   v.got = true;
-  v.score = s.sc; v.time = s.tm; v.state = s.st; v.ctrl = s.c; v.chg = s.ch; v.ck = s.ck || [0, 0]; v.stam = s.sm;
+  v.score = s.sc; v.time = s.tm; v.state = s.st; v.ctrl = s.c; v.chg = s.ch; v.ck = s.ck || [0, 0]; v.aim = s.aim || [-1, -1]; v.rc = s.rc === undefined ? -1 : s.rc; v.stam = s.sm;
   for (const e of s.ev || []) handleEv(e);
 }
 
