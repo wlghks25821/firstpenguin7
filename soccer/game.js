@@ -2,6 +2,7 @@
 'use strict';
 (() => {
 const $ = (id) => document.getElementById(id);
+const VERSION = 'v2';                          // shown on the menu; bump on every release
 const VW = 400, VH = 225;                       // internal pixel resolution
 const FW = 1100, FH = 700;                      // field size (world units)
 const GH = 96, GD = 24, CB = 26;                // goal mouth width, depth, crossbar height
@@ -1098,14 +1099,15 @@ function onNet(m) {
 function startOnlineHost() {
   role = 'host'; paused = false; inQ = []; lastRx = performance.now();
   newGame('host', { min: cfg.min, diff: 'normal' });
-  netSend({ t: 'start', min: cfg.min });
-  hideMenu(); showHud(); $('net').style.display = 'block'; $('net').textContent = '온라인 · 방장';
+  netSend({ t: 'start', min: cfg.min, v: VERSION });
+  hideMenu(); showHud(); $('net').style.display = 'block'; $('net').textContent = '온라인 · 방장 · ' + VERSION;
 }
 
 function startOnlineGuest(m) {
   role = 'guest'; paused = false; lastRx = performance.now();
   V = makeView(m.min);
-  hideMenu(); showHud(); $('net').style.display = 'block'; $('net').textContent = '온라인 · 참가자';
+  hideMenu(); showHud(); $('net').style.display = 'block'; $('net').textContent = '온라인 · 참가자 · ' + VERSION;
+  if (m.v !== VERSION) showBanner('버전이 달라요|방장 ' + (m.v || 'v1') + ' / 나 ' + VERSION + ' · 둘 다 Ctrl+F5 새로고침');
   lastSent = -1;
 }
 
@@ -1278,6 +1280,7 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+$('ver').textContent = VERSION;
 toDemo();
 requestAnimationFrame(frame);
 
