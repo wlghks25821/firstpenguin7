@@ -38,3 +38,13 @@ Original paper-cut illustration. Feather texture: Schopenhauer Lerm 1851 001.jpg
 
 Porcupine engraving: Little folks in feathers and fur, and others in neither (1875) (14780993371).jpg
 (Wikimedia Commons, public domain)
+
+## ship-of-theseus.mp4
+
+Music: "Simple Duet" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+
+Images (Wikimedia Commons, public domain): Plutarch.gif (1565 engraving);
+Thomas Hobbes (portrait).jpg (after John Michael Wright, c. 1669-1670).
+Ship, faces, temple and sea are original paper-cut illustrations.
