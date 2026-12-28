@@ -3,7 +3,7 @@ from PIL import Image,ImageDraw
 S=1080;K=2;Z=S*K;r=np.random.default_rng(11)
 F=sum(cv2.GaussianBlur(r.standard_normal((Z,Z)).astype('float32'),(0,0),s)*k for s,k in((1.6,7),(9,16),(90,200)))[...,None]
 def paper(c,seed=0):return np.array(c)+np.roll(F,(seed*211,seed*317),(0,1))
-cv=paper((232,88,58))
+cv=paper((245, 205, 35))
 def lay(rgb,polys,off=(7,10),blur=11,op=.45,edge=None):
     "one sheet of cut paper; edge = lighter cut rim"
     global cv
@@ -28,12 +28,12 @@ pg=np.asarray(Image.open('img/page.img').convert('L').crop((60,690,1070,1990)).r
 def text(ang,seed,pap=(246,235,208),ink=(64,48,38)):
     M=cv2.getRotationMatrix2D((600,700),ang,1.0);T=np.tile(pg,(2,2));q=cv2.warpAffine(T,M,(2424,3120),borderMode=cv2.BORDER_REFLECT);o=(seed*137)%200
     q=q[o:o+Z,o:o+Z];return (np.array(ink)*(1-q[...,None])+paper(pap,seed)*q[...,None])
-TEAL,INK,RED,TAN,CREAM,GOLD=(34,60,72),(30,28,32),(214,66,44),(196,140,88),(248,238,216),(247,182,46)
+TEAL,INK,RED,TAN,CREAM,GOLD=(150,196,217),(30,28,32),(214,66,44),(196,140,88),(248,238,216),(247,182,46)
 # background
 c=np.array([540,540]);P=[]
 for i in range(14):
     a=2*np.pi*i/14+.11+r.normal(0,.018);w=.112;f=lambda q,t:c+q*np.array([np.cos(t),np.sin(t)]);P.append([f(80,a-w*.3),f(1000,a-w),f(1000,a+w),f(80,a+w*.3)])
-lay(paper((196,58,38),1),P);lay(paper(TEAL,2),[ell(540,540,408,408,46,.014)],off=(9,13),blur=17)
+lay(paper((234, 186, 21),1),P,op=.25);lay(paper(TEAL,2),[ell(540,540,408,408,46,.014)],off=(9,13),blur=17)
 # olive branch sprigs behind (Athena)
 def leaf(x,y,l,w,a):
     t=np.linspace(0,1,9);p=np.r_[np.c_[t*l,-w*np.sin(np.pi*t)**.9],np.c_[t[::-1]*l,w*np.sin(np.pi*t[::-1])**.9]];R=np.array([[np.cos(a),-np.sin(a)],[np.sin(a),np.cos(a)]]);return p@R.T+[x,y]
