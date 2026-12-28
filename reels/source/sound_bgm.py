@@ -48,8 +48,8 @@ sf.write('en/voice_fx.wav',vo[:,None]+fx*.8,SR,subtype='FLOAT');np.save('en/duck
 if len(sys.argv)>1:
     import subprocess
     trk,start=sys.argv[1],sys.argv[2] if len(sys.argv)>2 else '0'
-    b=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-ss',start,'-i',trk,'-t',str(N/SR+1),'-af','loudnorm=I=-20:TP=-3','-ac','2','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout,'float32').reshape(-1,2)
-    assert len(b)>=N,'track too short from this start'
-    b=b[:N]*(duck[:,None]**1.4)*.8
-    m=vo[:,None]+fx*.8+b;m*=np.minimum(1,(N-np.arange(N))/(SR*1.4))[:,None]
+    b=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-ss',start,'-i',trk,'-t',str(N/SR+1),'-af','acompressor=threshold=-32dB:ratio=2.2:attack=60:release=900:makeup=2,loudnorm=I=-20:TP=-3:LRA=9','-ac','2','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout,'float32').reshape(-1,2)
+    b=np.pad(b,((0,max(0,N-len(b))),(0,0)))
+    b=b[:N]*np.minimum(1,np.arange(N)/(SR*.5))[:,None]*(duck[:,None]**1.4)*.8
+    m=vo[:,None]+fx*.8+b;m*=np.minimum(1,(N-np.arange(N))/(SR*.35))[:,None]
     sf.write('en/mix_bgm.wav',np.tanh(m*.9),SR)
