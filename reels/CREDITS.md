@@ -33,3 +33,8 @@ Portrait: Arthur Schopenhauer by J Schäfer, 1859b.jpg (Wikimedia Commons, publi
 
 Original paper-cut illustration. Feather texture: Schopenhauer Lerm 1851 001.jpg
 (page from Parerga und Paralipomena, 1851; Wikimedia Commons, public domain)
+
+## hedgehog-dilemma-cover.png
+
+Porcupine engraving: Little folks in feathers and fur, and others in neither (1875) (14780993371).jpg
+(Wikimedia Commons, public domain)
