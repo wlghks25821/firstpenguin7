@@ -24,3 +24,7 @@ Images, all marked public domain on Wikimedia Commons (cut out, recoloured):
 - SnowflakesWilsonBentley.jpg
 - Winter Drawing.jpg
 - Gray493.png
+
+## profile/profile-picture.png
+
+Portrait: Arthur Schopenhauer by J Schäfer, 1859b.jpg (Wikimedia Commons, public domain; cut out)
