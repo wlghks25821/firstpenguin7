@@ -28,3 +28,8 @@ Images, all marked public domain on Wikimedia Commons (cut out, recoloured):
 ## profile/profile-picture.png
 
 Portrait: Arthur Schopenhauer by J Schäfer, 1859b.jpg (Wikimedia Commons, public domain; cut out)
+
+## profile/profile-owl.png
+
+Original paper-cut illustration. Feather texture: Schopenhauer Lerm 1851 001.jpg
+(page from Parerga und Paralipomena, 1851; Wikimedia Commons, public domain)
