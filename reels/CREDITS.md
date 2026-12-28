@@ -7,3 +7,20 @@ Music:
 Licensed under Creative Commons: By Attribution 4.0 License
 http://creativecommons.org/licenses/by/4.0/
 (closing section only, compressed, volume adjusted, mixed with narration)
+
+## hedgehog-dilemma-collage.mp4
+
+Music:
+"Crinoline Dreams" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+(shortened, volume adjusted, mixed with narration)
+
+Images, all marked public domain on Wikimedia Commons (cut out, recoloured):
+- Arthur Schopenhauer by J Schäfer, 1859b.jpg
+- Little folks in feathers and fur, and others in neither (1875) (14780993371).jpg
+- Parerga und Paralipomena (1902).jpg
+- 1900 photo of a Sephardi couple from Sarajevo.png
+- SnowflakesWilsonBentley.jpg
+- Winter Drawing.jpg
+- Gray493.png
