@@ -1,0 +1,2 @@
+const K={whole:w('a','whole'),b:T.b.s,sis:w('b','sisyphus'),c:T.c1.s,c2:T.c2.s,top:w('c2','top'),roll:w('c2','rolled'),c3:T.c3.s,d:T.d.s,e1:T.e1.s,e2:T.e2.s,e3:T.e3.s,e4:T.e4.s,f:T.f.s,cam:w('f','camus'),all:w('f','all'),g:T.g.s,one:w('g','one'),walk:w('g','walk'),h:T.h.s,back:w('h','goes'),any:w('h','anyway'),i:T.i.s,he:w('i','he'),str:w('i','stronger'),j:T.j.s,hap:w('j','happy')};
+const INK='#3B3308',RED='#D3261B',N=['yel.jpg','blu.jpg','titian.png'],I={};

@@ -48,3 +48,13 @@ http://creativecommons.org/licenses/by/4.0/
 Images (Wikimedia Commons, public domain): Plutarch.gif (1565 engraving);
 Thomas Hobbes (portrait).jpg (after John Michael Wright, c. 1669-1670).
 Ship, faces, temple and sea are original paper-cut illustrations.
+
+## myth-of-sisyphus.mp4
+
+Music: "Evening" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+
+Painting: Titian, Sisyphus, 1548-1549, Punishment sisyph.jpg (Wikimedia Commons, public domain).
+People, rock, mountains and book cover are original paper-cut illustrations.
+Quoted: Albert Camus, The Myth of Sisyphus (1942), "One must imagine Sisyphus happy."

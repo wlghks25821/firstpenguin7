@@ -1,0 +1,2 @@
+window.draw=t=>{g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.filter='none';g.textBaseline='alphabetic';bg(t);[s1,s2,s3,s4,s5,s6,s7,s8].forEach(f=>f(t));cap(t)};
+window.ready=(async()=>{await Promise.all(N.map(n=>new Promise((r,j)=>{const m=new Image();m.onload=()=>{I[n]=m;r()};m.onerror=()=>j(new Error(n));m.src='../as/'+n})));await document.fonts.load('90px BB','AG');await document.fonts.load('40px NS','Ag');props();K.wipes=WIPES;return JSON.stringify(K)})();

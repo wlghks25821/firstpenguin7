@@ -1,0 +1,16 @@
+L=[
+('a','What if your whole life is just pushing a rock?',.7,'What if your/*whole life*|is just/*pushing a rock?*'),
+('b','In Greek myth, the gods gave Sisyphus a punishment.',.45,'In *Greek myth,*/the gods gave|*Sisyphus*/a punishment.'),
+('c1','Push a boulder up a mountain.',.4,'Push a *boulder*/up a mountain.'),
+('c2','And every time he reached the top, it rolled back down.',.45,'And every time/he reached/the *top,*|it rolled/*back down.*'),
+('c3','Forever.',.8,'*Forever.*'),
+('d','Sound familiar?',.55,'Sound/*familiar?*'),
+('e1','Wake up.',.3,'*Wake up.*'),
+('e2','Work.',.3,'*Work.*'),
+('e3','Sleep.',.3,'*Sleep.*'),
+('e4','Repeat.',.75,'*Repeat.*'),
+('f','In nineteen forty-two, Albert Camus saw all of us in that story.',.5,'In *1942,*|Albert *Camus*/saw *all of us*/in that story.'),
+('g','But he was drawn to one moment. The walk back down.',.6,'But he was/drawn to/*one moment.*|The *walk*/back down.'),
+('h','Sisyphus knows the rock is waiting. And he goes back anyway.',.6,'Sisyphus *knows*/the rock/is waiting.|And he goes/back *anyway.*'),
+('i','In that moment, Camus wrote, he is stronger than his rock.',.8,'In that moment,/Camus wrote,|he is *stronger*/than his rock.'),
+('j','One must imagine Sisyphus happy.',3.4,'One must imagine/Sisyphus *happy.*')]
