@@ -71,3 +71,7 @@ Vesalius, De humani corporis fabrica, 1543, p. 164 (skeleton);
 Schopenhauer 1859 photograph; 1875 porcupine engraving; snowflake photographs as in the first version.
 
 Profile v2 (profile/v2-thinker-*.png): skeleton from Vesalius, De humani corporis fabrica, 1543, p. 164 (public domain).
+
+## 유튜브 배너
+- 부엉이: Thomas Bewick, Barn Owl, 1797 (퍼블릭 도메인) https://commons.wikimedia.org/wiki/File:Bewick_Thomas_Barn_Owl_Tyto_alba.png
+- 하늘 너머를 보는 사람, 해: Flammarion 목판화, 1888 (퍼블릭 도메인) https://commons.wikimedia.org/wiki/File:FlammarionWoodcut.jpg
