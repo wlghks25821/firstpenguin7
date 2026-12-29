@@ -58,3 +58,13 @@ http://creativecommons.org/licenses/by/4.0/
 Painting: Titian, Sisyphus, 1548-1549, Punishment sisyph.jpg (Wikimedia Commons, public domain).
 People, rock, mountains and book cover are original paper-cut illustrations.
 Quoted: Albert Camus, The Myth of Sisyphus (1942), "One must imagine Sisyphus happy."
+
+## v2-hedgehog.mp4 / v2-sisyphus.mp4
+
+Music: "Stages of Grief" (hedgehog) and "Reawakening" (sisyphus), Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+
+Images (Wikimedia Commons, public domain or CC0): embracing couple from Coleccion de Cartas Amorosas
+(Posada, The Met, CC0); Gustave Doré, Inferno, Plate 22 (cloth added); Titian, Sisyphus, 1548-1549;
+Schopenhauer 1859 photograph; 1875 porcupine engraving; snowflake photographs as in the first version.
