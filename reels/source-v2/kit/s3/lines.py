@@ -1,0 +1,17 @@
+L=[
+('a1', 'You get about four thousand Mondays.', 0.4, 'You get about/*four thousand*/Mondays.'),
+('a2', 'Most of them will look like this.', 0.5, 'Most of them will/look like *this.*'),
+('b1', 'Wake up.', 0.16, 'Wake up.'),
+('b2', 'Work.', 0.16, 'Work.'),
+('b3', 'Sleep.', 0.16, 'Sleep.'),
+('b4', 'Again.', 0.5, '*Again.*'),
+('c', 'In Greek myth, this is hell.', 0.45, 'In Greek myth,/this is *hell.*'),
+('k1', 'There was a king who cheated death. Twice.', 0.45, 'There was a *king*|who *cheated*/*death.*|*Twice.*'),
+('k2', 'So the gods gave him a job that never ends.', 0.4, 'So the gods/gave him a job|that *never* ends.'),
+('d', 'Every day, Sisyphus reaches the top. Every day, the rock falls.', 0.55, 'Every day, *Sisyphus*/reaches the top.|Every day,/the rock *falls.*'),
+('m', 'You know this rock. You answer every message. By morning, there are more.', 0.5, 'You *know*/this rock.|You answer/every *message.*|By morning,/there are *more.*'),
+('e', 'But he is stronger than his rock, said Albert Camus.', 0.5, 'But he is *stronger*/than his rock,|said/*Albert Camus.*'),
+('w', 'Not at the top. On the walk back down.', 0.45, 'Not at the *top.*|On the walk/back *down.*'),
+('f', 'He knows it will fall. He goes back anyway.', 0.5, 'He *knows*/it will fall.|He goes back/*anyway.*'),
+('g', 'So make the rock yours.', 1.15, 'So make/the rock *yours.*'),
+('h', 'Because', 0.15, 'Because')]

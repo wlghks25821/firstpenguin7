@@ -1,0 +1,18 @@
+L=[
+('a1', 'The person who hurt you most', 0.15, 'The person who/hurt you *most*'),
+('a2', "wasn't a stranger.", 0.45, "wasn't a/*stranger.*"),
+('s1', "A stranger doesn't know where it hurts.", 0.3, "A stranger doesn't/know *where* it hurts."),
+('s2', 'You showed them.', 0.5, 'You *showed* them.'),
+('c', 'We are porcupines in winter, said Schopenhauer.', 0.3, 'We are *porcupines*/in winter,|said/*Schopenhauer.*'),
+('d1', 'Alone, we freeze.', 0.3, '*Alone,* we freeze.'),
+('d2', 'Together, we bleed.', 0.4, '*Together,* we bleed.'),
+('e1', 'So we leave.', 0.18, 'So we leave.'),
+('e2', 'We get cold.', 0.18, 'We get *cold.*'),
+('e3', 'And we come back.', 0.4, 'And we *come back.*'),
+('p1', 'Some get tired of bleeding, and choose the cold.', 0.25, 'Some get tired/of *bleeding,*|and choose/the *cold.*'),
+('p2', "They call it peace. It's only winter.", 0.45, "They call it *peace.*|It's only *winter.*"),
+('f', 'But the porcupines kept moving, until they found a distance they could both survive.', 0.35, 'But the porcupines/kept *moving,*|until they found/a *distance*|they could both/*survive.*'),
+('i', 'Schopenhauer called it good manners. We call it boundaries.', 0.35, 'Schopenhauer called it/*good manners.*|We call it/*boundaries.*'),
+('j', "It's not the end of love. It's how love survives the winter.", 0.35, "It's not/the *end* of love.|It's how love/*survives* the winter."),
+('g', 'Not too close. Not gone.', 1.15, 'Not too *close.*|Not *gone.*'),
+('h', 'And maybe that is why', 0.15, 'And maybe/that is why')]
