@@ -31,17 +31,14 @@ function hpath(s){g.beginPath();g.moveTo(0,-s*.45);g.bezierCurveTo(-s*.25,-s*1.0
 function heart(x,y,s,r,t,sd=1){const[a,b,q]=jit(t,sd);g.save();g.translate(x+a,y+b);g.rotate(r+q);const p=1+.035*Math.pow(Math.max(0,Math.sin(t*6.6)),6);g.scale(p,p);g.shadowColor='rgba(0,0,0,.5)';g.shadowBlur=18;g.shadowOffsetX=6;g.shadowOffsetY=10;hpath(s);g.lineWidth=s*.07;g.lineJoin='round';g.strokeStyle='#F7EED8';g.stroke();g.shadowColor='transparent';g.fillStyle='#B3261A';g.fill();g.clip();g.globalAlpha=.22;g.strokeStyle='#1B1715';g.lineWidth=s*.014;for(let i=-22;i<22;i++){g.beginPath();g.moveTo(i*s*.09,-s);g.lineTo(i*s*.09+s*.7,s);g.stroke()}g.restore()}
 // quills: banded porcupine spines, grown from points on the lovers' bodies
 function quill(x,y,a,l,k,wd=17){if(k<=0)return;const L=l*k;g.save();g.translate(x,y);g.rotate(a);g.shadowColor='rgba(0,0,0,.4)';g.shadowBlur=7;g.shadowOffsetX=4;g.shadowOffsetY=6;g.beginPath();g.moveTo(-10,-wd*.3);g.quadraticCurveTo(L*.35,-wd*.75,L,0);g.quadraticCurveTo(L*.35,wd*.75,-10,wd*.3);g.closePath();g.fillStyle='#F3E8CC';g.fill();g.shadowColor='transparent';g.save();g.clip();g.fillStyle='#1B1715';for(const[p,q]of[[.08,.2],[.34,.5],[.64,1.01]])g.fillRect(L*p,-wd,L*(q-p),wd*2);g.restore();g.lineWidth=2.5;g.strokeStyle='#1B1715';g.stroke();g.restore()}
-const N=['parch.jpg','black.jpg','thinker.png','owl.png','seek.png','sun.png'],SIZE={},K={},CRED=[0,0,''];CH.length=0;
-const im=(n,x,y,s,r=0,f=1)=>{const m=I[n];g.save();g.translate(x,y);g.rotate(r);g.scale(s*f,s);g.drawImage(m,-m.width/2,-m.height/2);g.restore()};
-window.bn=()=>{g.save();g.translate(1280,720);g.rotate(Math.PI/2);g.scale(1.3,1.3);g.drawImage(I['parch.jpg'],-620,-1040);g.restore();
- const R=rnd(6),e=(y,o)=>[...Array(65)].map((_,i)=>[i*41-30,y+o+Math.sin(i*.7)*9+(R()-.5)*20]);const a=e(488,0),b=e(952,0);
- const band=(d)=>[...a.map(p=>[p[0],p[1]-d]),...b.map(p=>[p[0],p[1]+d]).reverse()];
- g.save();g.shadowColor='rgba(0,0,0,.6)';g.shadowBlur=36;g.fillStyle='#F7EED8';path(band(15));g.fill();g.restore();g.save();path(band(0));g.clip();for(let x=0;x<2560;x+=1200)g.drawImage(I['black.jpg'],x,300);g.restore();
- // desktop edges
- im('seek.png',240,720,.87,-.02);im('sun.png',2312,720,.82,.02);
- // phone-safe area x 507-2053, y 508-931
- g.save();g.beginPath();g.rect(0,0,2560,952);g.clip();im('thinker.png',700,856,.335,0);g.restore();
- im('owl.png',1868,722,.42,0,-1);
- g.textAlign='center';g.textBaseline='alphabetic';const c=1285;g.font='108px HW';g.fillStyle=CREAM;g.fillText('OLD IDEAS,',c,700);g.font='80px HW';g.fillStyle=GOLD;g.fillText('CUT FROM PAPER.',c,806);
+const N=['flambg.jpg','parch.jpg','thinker.png','owl.png'],SIZE={},K={},CRED=[0,0,''];CH.length=0;
+const im=(n,x,y,s,r=0,f=1)=>{const m=I[n];g.save();g.shadowColor='rgba(30,20,10,.55)';g.shadowBlur=26;g.shadowOffsetY=8;g.translate(x,y);g.rotate(r);g.scale(s*f,s);g.drawImage(m,-m.width/2,-m.height/2);g.restore()};
+const word=(t,x,y,z,col)=>{g.font=z+'px HW';g.lineJoin='round';g.save();g.shadowColor='rgba(30,20,10,.55)';g.shadowBlur=16;g.shadowOffsetY=7;g.strokeStyle='#FAF1DC';g.lineWidth=42;g.strokeText(t,x,y);g.restore();g.strokeStyle='#FAF1DC';g.lineWidth=42;g.strokeText(t,x,y);g.fillStyle=col;g.strokeStyle=col;g.lineWidth=3;g.fillText(t,x,y);g.strokeText(t,x,y)};
+window.bn=()=>{g.drawImage(I['flambg.jpg'],0,0);
+ // aged paper tint + calmer centre behind the words
+ g.save();g.globalCompositeOperation='multiply';g.globalAlpha=.55;g.translate(1280,720);g.rotate(Math.PI/2);g.scale(1.3,1.3);g.drawImage(I['parch.jpg'],-620,-1040);g.restore();
+ g.save();g.translate(1285,715);g.scale(1.9,1);const q=g.createRadialGradient(0,0,60,0,0,330);q.addColorStop(0,'rgba(233,217,182,.72)');q.addColorStop(.6,'rgba(233,217,182,.5)');q.addColorStop(1,'rgba(233,217,182,0)');g.fillStyle=q;g.fillRect(-700,-400,1400,800);g.restore();
+ {const m=I['thinker.png'],c=document.createElement('canvas'),z=.335,ox=700-m.width*z/2,oy=856-m.height*z/2,hh=944-oy;c.width=m.width*z;c.height=hh+12;const q=c.getContext('2d');q.drawImage(m,0,0,m.width*z,m.height*z);q.globalCompositeOperation='destination-in';q.beginPath();q.moveTo(0,0);q.lineTo(c.width,0);q.lineTo(c.width,hh-4);q.lineTo(c.width*.66,hh+3);q.lineTo(c.width*.3,hh-3);q.lineTo(0,hh+4);q.fill();q.globalCompositeOperation='source-atop';q.strokeStyle='#F8F0DC';q.lineWidth=12;q.beginPath();q.moveTo(c.width,hh-4);q.lineTo(c.width*.66,hh+3);q.lineTo(c.width*.3,hh-3);q.lineTo(0,hh+4);q.stroke();g.save();g.shadowColor='rgba(30,20,10,.55)';g.shadowBlur=26;g.shadowOffsetY=8;g.drawImage(c,ox,oy);g.restore()}im('owl.png',1868,722,.42,0,-1);
+ g.textAlign='center';g.textBaseline='alphabetic';word('OLD IDEAS,',1302,694,110,'#1B1715');word('CUT FROM PAPER.',1302,814,76,'#B3261A');
  return document.getElementById('c').toDataURL('image/jpeg',.93).split(',')[1]};
 window.ready=(async()=>{await Promise.all(N.map(n=>new Promise((r,j)=>{const m=new Image();m.onload=()=>{I[n]=m;r()};m.onerror=()=>j(new Error(n));m.src='../as/'+n})));await document.fonts.load('90px HW','AG')})();
