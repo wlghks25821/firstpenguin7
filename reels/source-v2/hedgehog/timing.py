@@ -1,10 +1,10 @@
-import sys,json,subprocess;sys.path.insert(0,'h2')
+import sys,json,subprocess;sys.path.insert(0,'h3')
 from lines import L;import soundfile as sf,numpy as np
 from faster_whisper import WhisperModel
 m=WhisperModel('asr/m',device='cpu',compute_type='int8',cpu_threads=4)
-t=.12;o=[];T={}
+t=.1;o=[];T={}
 for i,tx,p,cap in L:
-    f=f'h2/n8_{i}.wav';d=sf.info(f).duration
+    f=f'h3/n9_{i}.wav';d=sf.info(f).duration
     au=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f,'-ac','1','-ar','16000','-f','f32le','-'],capture_output=True).stdout,'float32')
     ws=[w for s in m.transcribe(au,language='en',beam_size=5,word_timestamps=True)[0] for w in s.words]
     toks=[w for c in cap.split('|') for l in c.split('/') for w in l.split()]
@@ -22,4 +22,4 @@ for i,tx,p,cap in L:
             ls.append(r)
         ch.append(ls)
     T[i]=dict(s=round(t,3),e=round(t+d,3),ch=ch);t+=d+p
-T['end']=round(t,3);json.dump(T,open('h2/tl.json','w'));open('h2/tl.js','w').write('window.TL='+json.dumps(T));print(t)
+T['end']=round(t,3);json.dump(T,open('h3/tl.json','w'));open('h3/tl.js','w').write('window.TL='+json.dumps(T));print(t)

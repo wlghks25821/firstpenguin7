@@ -6,18 +6,23 @@
 ## 화면 텍스트 (영상에 이미 들어 있음)
 | 시간 | 문구 |
 |---|---|
-| 0:00 | You get about *four thousand* Mondays. |
-| 0:02 | Most of them will look like *this.* |
+| 0:00 | You get about four thousand Mondays. |
+| 0:02 | Most of them will look like this. |
 | 0:04 | Wake up. |
-| 0:04 | Work. |
-| 0:05 | Sleep. |
-| 0:06 | *Again.* |
-| 0:07 | The ancient Greeks put this in *hell.* |
-| 0:09 | They called him *Sisyphus.* His rock *always* fell. |
-| 0:12 | But Albert Camus saw a man *stronger* than his rock. |
-| 0:15 | He *knows* it will fall. He goes back *anyway.* |
-| 0:17 | So make the rock *yours.* |
-| 0:19 | Because |
+| 0:05 | Work. |
+| 0:06 | Sleep. |
+| 0:07 | Again. |
+| 0:08 | The ancient Greeks put this in hell. |
+| 0:11 | Sisyphus was a king who cheated death. Twice. |
+| 0:14 | So the gods gave him a job that never ends. |
+| 0:17 | Every day, he reaches the top. Every day, the rock falls. |
+| 0:22 | You know this rock. You answer every message. By morning, there are more. |
+| 0:28 | But Albert Camus saw a man stronger than his rock. |
+| 0:31 | Not at the top. On the walk back down. |
+| 0:35 | He knows it will fall. He goes back anyway. |
+| 0:38 | The gods chose his rock. They could not choose what it meant to him. |
+| 0:43 | So make the rock yours. |
+| 0:45 | Because |
 
 ## 게시글 캡션
 You get about 4,000 Mondays. 🪨
@@ -28,7 +33,7 @@ Albert Camus saw something else. A man who knows the rock will fall, and goes ba
 
 What number is your Monday? (Your age x 52)
 
-Music: "Reawakening" Kevin MacLeod (incompetech.com)
+Music: "Immersed" Kevin MacLeod (incompetech.com)
 Licensed under Creative Commons: By Attribution 4.0
 http://creativecommons.org/licenses/by/4.0/
 
