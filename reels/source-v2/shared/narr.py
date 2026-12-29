@@ -5,6 +5,7 @@ from faster_whisper import WhisperModel
 m=WhisperModel('asr/m',device='cpu',compute_type='int8',cpu_threads=2);tot=.1
 R={'Schopenhauer':'Shopen-hower'}
 for i,tx,p,_ in q.L:
+    if len(sys.argv)>3 and i not in sys.argv[3:]:continue
     s=tx
     for a,b in R.items():s=s.replace(a,b)
     x,sr=say(s,9,SP);k=np.where(abs(x)>.012)[0];x=x[max(0,k[0]-900):k[-1]+2600]

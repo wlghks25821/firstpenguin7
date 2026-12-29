@@ -10,7 +10,7 @@ IT WASN'T A STRANGER
 | 0:01 | wasn't a stranger. |
 | 0:03 | A stranger doesn't know where it hurts. |
 | 0:05 | You showed them. |
-| 0:07 | Schopenhauer said we are porcupines in winter. |
+| 0:07 | We are porcupines in winter, said Schopenhauer. |
 | 0:10 | Alone, we freeze. |
 | 0:11 | Together, we bleed. |
 | 0:13 | So we leave. |

@@ -3,7 +3,7 @@ L=[
 ('a2', "wasn't a stranger.", 0.45, "wasn't a/*stranger.*"),
 ('s1', "A stranger doesn't know where it hurts.", 0.3, "A stranger doesn't/know *where* it hurts."),
 ('s2', 'You showed them.', 0.5, 'You *showed* them.'),
-('c', 'Schopenhauer said we are porcupines in winter.', 0.3, 'Schopenhauer/said|we are *porcupines*/in winter.'),
+('c', 'We are porcupines in winter, said Schopenhauer.', 0.3, 'We are *porcupines*/in winter,|said/*Schopenhauer.*'),
 ('d1', 'Alone, we freeze.', 0.3, '*Alone,* we freeze.'),
 ('d2', 'Together, we bleed.', 0.4, '*Together,* we bleed.'),
 ('e1', 'So we leave.', 0.18, 'So we leave.'),
