@@ -69,3 +69,5 @@ Images (Wikimedia Commons, public domain or CC0): embracing couple from Coleccio
 (Posada, The Met, CC0); Gustave Doré, Inferno, Plate 22 (cloth added); Titian, Sisyphus, 1548-1549;
 Vesalius, De humani corporis fabrica, 1543, p. 164 (skeleton);
 Schopenhauer 1859 photograph; 1875 porcupine engraving; snowflake photographs as in the first version.
+
+Profile v2 (profile/v2-thinker-*.png): skeleton from Vesalius, De humani corporis fabrica, 1543, p. 164 (public domain).
