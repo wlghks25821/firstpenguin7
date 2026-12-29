@@ -12,18 +12,17 @@ IT WASN'T A STRANGER
 | 0:05 | You showed them. |
 | 0:07 | Schopenhauer said we are porcupines in winter. |
 | 0:10 | Alone, we freeze. |
-| 0:12 | Together, we bleed. |
+| 0:11 | Together, we bleed. |
 | 0:13 | So we leave. |
-| 0:15 | We get cold. |
-| 0:16 | And we come back. |
-| 0:17 | Some get tired of bleeding, and choose the cold. |
-| 0:21 | They call it peace. It's only winter. |
-| 0:23 | Some hold on too tight, and call the wound love. |
-| 0:27 | But the porcupines kept moving, until they found a distance they could both survive. |
-| 0:33 | Schopenhauer called it good manners. We call it boundaries. |
-| 0:38 | It's not the end of love. It's how love survives the winter. |
-| 0:42 | Not too close. Not gone. |
-| 0:45 | And maybe that is why |
+| 0:14 | We get cold. |
+| 0:15 | And we come back. |
+| 0:16 | Some get tired of bleeding, and choose the cold. |
+| 0:20 | They call it peace. It's only winter. |
+| 0:22 | But the porcupines kept moving, until they found a distance they could both survive. |
+| 0:28 | Schopenhauer called it good manners. We call it boundaries. |
+| 0:33 | It's not the end of love. It's how love survives the winter. |
+| 0:37 | Not too close. Not gone. |
+| 0:40 | And maybe that is why |
 
 ## 게시글 캡션
 The person who hurt you most wasn't a stranger. 🖤

@@ -32,7 +32,7 @@ add(fx,whoosh(.5,2000,9000),Q['hurt']-.32,.22)
 for j in range(22):add(fx,knock(R.uniform(900,2100)),Q['hurt']-.05+j*.011,.07,R.uniform(-.6,.6))
 for i,o in enumerate((.05,.28,.5,.75,1.0)):add(fx,whoosh(.2,1500,8000),Q['s1']+o*1.3-.08,.13,(-1)**i*.5);add(fx,knock(420),Q['s1']+o*1.3+.12,.12,(-1)**i*.4)
 add(fx,whoosh(.25,1200,8000),Q['show']-.12,.25)
-wind=[(Q['d1']-.1,Q['d2']-.1),(Q['e2']-.08,Q['e3']-.08),(Q['ch'],Q['q']-.1),(Q['j']-.1,Q['how']),(Q['not'],Q['h']-.16)]
+wind=[(Q['d1']-.1,Q['d2']-.1),(Q['e2']-.08,Q['e3']-.08),(Q['ch'],Q['f']-.1),(Q['j']-.1,Q['how']),(Q['not'],Q['h']-.16)]
 for a,e in wind:
     d=e-a;x=noise(d,250,1100);t=np.linspace(0,d,len(x));add(fx,x*(.7+.3*np.sin(t*2.1))*np.minimum(1,np.minimum(t/.2,(d-t)/.2)),a,.07)
 for a in np.arange(Q['s1'],Q['c']-.2,.95):add(fx,boom(),a,.10);add(fx,boom(),a+.2,.07)

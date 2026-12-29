@@ -13,16 +13,15 @@
 | 0:06 | Sleep. |
 | 0:07 | Again. |
 | 0:08 | The ancient Greeks put this in hell. |
-| 0:11 | Sisyphus was a king who cheated death. Twice. |
+| 0:10 | Sisyphus was a king who cheated death. Twice. |
 | 0:14 | So the gods gave him a job that never ends. |
 | 0:17 | Every day, he reaches the top. Every day, the rock falls. |
 | 0:22 | You know this rock. You answer every message. By morning, there are more. |
-| 0:28 | But Albert Camus saw a man stronger than his rock. |
+| 0:27 | But Albert Camus saw a man stronger than his rock. |
 | 0:31 | Not at the top. On the walk back down. |
-| 0:35 | He knows it will fall. He goes back anyway. |
-| 0:38 | The gods chose his rock. They could not choose what it meant to him. |
-| 0:43 | So make the rock yours. |
-| 0:45 | Because |
+| 0:34 | He knows it will fall. He goes back anyway. |
+| 0:38 | So make the rock yours. |
+| 0:40 | Because |
 
 ## 게시글 캡션
 You get about 4,000 Mondays. 🪨

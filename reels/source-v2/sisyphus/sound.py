@@ -30,11 +30,10 @@ for a,p in J['hits']:add(fx,boom(),a,.16+p*.0085)
 for a in J['tears']:add(fx,rip(),a-.03,.2,R.uniform(-.3,.3))
 for j in range(34):add(fx,knock(R.uniform(1300,1700)),Q['mon']*(j/34)**.6*.98,.05,R.uniform(-.3,.3))
 grind(0,Q['this']-.25,.10);add(fx,whoosh(.4,120,900),Q['this']-.32,.4)
-for a,e in((Q['k1'],Q['cht']),(Q['k2'],Q['d']-.1),(Q['d'],Q['top']),(Q['e'],Q['man']-.1),(Q['f'],Q['n']-.1),(Q['g'],Q['h'])):grind(a,e,.06)
+for a,e in((Q['k1'],Q['cht']),(Q['k2'],Q['d']-.1),(Q['d'],Q['top']),(Q['e'],Q['man']-.1),(Q['f'],Q['g']-.1),(Q['g'],Q['h'])):grind(a,e,.06)
 for x in(.2,.4,.55):add(fx,boom(),Q['fell']+x,.16)
 for i in range(6):add(fx,noise(.12,1800,7000)*np.exp(-np.linspace(0,5,5292)),Q['ans']+i*.14+.22,.12,(-1)**i*.4)
 for i in range(34):add(fx,noise(.07,500,3000)*np.exp(-np.linspace(0,5,3087)),Q['by']+.27+i/34*(Q['more']+.25-Q['by']),.09,R.uniform(-.5,.5))
-add(fx,noise(.3,1500,6000)*np.sin(np.pi*np.linspace(0,1,13230)),Q['meant']-.1,.16)
 IN,SW,CUT=Q['c']-.3,T['g']['e'],Q['h']
 
 for i,*_ in L:
