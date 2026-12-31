@@ -75,3 +75,15 @@ Profile v2 (profile/v2-thinker-*.png): skeleton from Vesalius, De humani corpori
 ## 유튜브 배너
 - 부엉이: Thomas Bewick, Barn Owl, 1797 (퍼블릭 도메인) https://commons.wikimedia.org/wiki/File:Bewick_Thomas_Barn_Owl_Tyto_alba.png
 - 하늘 너머를 보는 사람, 해: Flammarion 목판화, 1888 (퍼블릭 도메인) https://commons.wikimedia.org/wiki/File:FlammarionWoodcut.jpg
+
+## v2-sartre.mp4
+
+Music: "Heart of Nowhere" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+
+Images (Wikimedia Commons, public domain): Jacques Callot, Balli di Sfessania:
+https://commons.wikimedia.org/wiki/File:Jacques_Callot,_Balli_di_Sfessania,_Frontespice.jpg
+https://commons.wikimedia.org/wiki/File:Jacques_Callot,_Balli_di_Sfessania,_Guatsetto_and_Mestolino.jpg
+Vesalius skeleton as in the other v2 videos. Eyes, doors, phone, mirror and flames are original drawings.
+Based on: Jean-Paul Sartre, Being and Nothingness (1943), "The Look"; No Exit (1944).

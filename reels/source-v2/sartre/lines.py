@@ -1,0 +1,16 @@
+L=[
+('a1',"You are still performing for someone who isn't watching.",.45,"You are still/*performing*|for someone who/*isn't watching.*"),
+('b1','You post it.',.14,'You *post* it.'),
+('b2','You check.',.2,'You *check.*'),
+('b3','You delete it.',.14,'You *delete* it.'),
+('b4','You check again.',.5,'You check/*again.*'),
+('n','Nobody said a word. You still feel watched.',.5,'Nobody/said a *word.*|You still feel/*watched.*'),
+('p','You dress for strangers you will never meet again.',.5,'You *dress*/for strangers|you will *never*/meet again.'),
+('k1','A man looks through a keyhole. Then, footsteps.',.4,'A man looks/through a *keyhole.*|Then,/*footsteps.*'),
+('k2','He burns with shame. He turns around. The hallway is empty.',.45,'He *burns*/with shame.|He turns/around.|The hallway/is *empty.*'),
+('r','No one saw him. The shame was real.',.5,'No one/saw him.|The shame/was *real.*'),
+('s','Jean-Paul Sartre wrote a hell with no fire. Just three people, and no mirrors.',.5,'*Jean-Paul/Sartre*|wrote a hell/with no *fire.*|Just *three*/people,|and no/*mirrors.*'),
+('d','Then the door opens. And nobody leaves.',.5,'Then the/door *opens.*|And *nobody*/leaves.'),
+('f','One man stays, to change her mind about him.',.5,'One man *stays,*|to change/her *mind*/about him.'),
+('g','Your door is open too.',1.15,'*Your* door/is open too.'),
+('h','But',.15,'But')]
