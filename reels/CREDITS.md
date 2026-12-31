@@ -68,6 +68,8 @@ http://creativecommons.org/licenses/by/4.0/
 Images (Wikimedia Commons, public domain or CC0): embracing couple from Coleccion de Cartas Amorosas
 (Posada, The Met, CC0); Gustave Doré, Inferno, Plate 22 (cloth added); Titian, Sisyphus, 1548-1549;
 Vesalius, De humani corporis fabrica, 1543, p. 164 (skeleton);
+Albert Camus, 1957, New York World-Telegram and the Sun Newspaper Photograph Collection, Library of Congress (cph.3c08028), background removed and toned:
+https://commons.wikimedia.org/wiki/File:Albert_Camus,_gagnant_de_prix_Nobel,_portrait_en_buste,_pos%C3%A9_au_bureau,_faisant_face_%C3%A0_gauche,_cigarette_de_tabagisme.jpg;
 Schopenhauer 1859 photograph; 1875 porcupine engraving; snowflake photographs as in the first version.
 
 Profile v2 (profile/v2-thinker-*.png): skeleton from Vesalius, De humani corporis fabrica, 1543, p. 164 (public domain).

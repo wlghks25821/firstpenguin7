@@ -18,7 +18,7 @@
 | 0:18 | So the gods gave him a job that never ends. |
 | 0:20 | Every day, Sisyphus reaches the top. Every day, the rock falls. |
 | 0:26 | You know this rock. |
-| 0:27 | But he is stronger than his rock, said Albert Camus. |
+| 0:27 | But “he is stronger than his rock,” said Albert Camus. (카뮈 얼굴) |
 | 0:31 | Not at the top. On the walk back down. |
 | 0:35 | He knows it will fall. He goes back anyway. |
 | 0:38 | So make the rock yours. |

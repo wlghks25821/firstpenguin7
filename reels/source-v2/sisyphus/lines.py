@@ -11,7 +11,7 @@ L=[
 ('k2', 'So the gods gave him a job that never ends.', 0.4, 'So the gods/gave him a job|that *never* ends.'),
 ('d', 'Every day, Sisyphus reaches the top. Every day, the rock falls.', 0.55, 'Every day, *Sisyphus*/reaches the top.|Every day,/the rock *falls.*'),
 ('m', 'You know this rock.', 0.5, 'You *know*/this rock.'),
-('e', 'But he is stronger than his rock, said Albert Camus.', 0.5, 'But he is *stronger*/than his rock,|said/*Albert Camus.*'),
+('e', 'But he is stronger than his rock, said Albert Camus.', 0.5, 'But “he is *stronger*/than his rock,”|said/*Albert Camus.*'),
 ('w', 'Not at the top. On the walk back down.', 0.45, 'Not at the *top.*|On the walk/back *down.*'),
 ('f', 'He knows it will fall. He goes back anyway.', 0.5, 'He *knows*/it will fall.|He goes back/*anyway.*'),
 ('g', 'So make the rock yours.', 1.15, 'So make/the rock *yours.*'),
