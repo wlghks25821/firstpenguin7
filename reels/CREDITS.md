@@ -85,5 +85,8 @@ http://creativecommons.org/licenses/by/4.0/
 Images (Wikimedia Commons, public domain): Jacques Callot, Balli di Sfessania:
 https://commons.wikimedia.org/wiki/File:Jacques_Callot,_Balli_di_Sfessania,_Frontespice.jpg
 https://commons.wikimedia.org/wiki/File:Jacques_Callot,_Balli_di_Sfessania,_Guatsetto_and_Mestolino.jpg
+Sartre portrait: The French Philosopher Jean-Paul Sartre, Helsinki, July 1965 (JOKAHBL3E F08:3), Hufvudstadsbladet / JOKA Journalistic
+Photo Archive, Finnish Heritage Agency, CC BY 4.0, background removed and toned. The archive does not allow portraits in advertising without consent.
+https://commons.wikimedia.org/wiki/File:The_French_Philosopher_Jean-Paul_Sartre_1965_(JOKAHBL3E_F08-3).tif
 Vesalius skeleton as in the other v2 videos. Eyes, doors, phone, mirror and flames are original drawings.
 Based on: Jean-Paul Sartre, Being and Nothingness (1943), "The Look"; No Exit (1944).

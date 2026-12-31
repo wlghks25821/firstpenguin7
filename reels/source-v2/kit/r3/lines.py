@@ -11,6 +11,6 @@ L=[
 ('r','No one saw him. The shame was real.',.5,'No one/saw him.|The shame/was *real.*'),
 ('s','Jean-Paul Sartre wrote a hell with no fire. Just three people, and no mirrors.',.5,'*Jean-Paul/Sartre*|wrote a hell/with no *fire.*|Just *three*/people,|and no/*mirrors.*'),
 ('d','Then the door opens. And nobody leaves.',.5,'Then the/door *opens.*|And *nobody*/leaves.'),
-('f','One man stays, to change her mind about him.',.5,'One man *stays,*|to change/her *mind*/about him.'),
+('q','Hell, he wrote, is other people.',.95,'“*Hell*,”/he wrote,|“is *other*/*people*.”'),
 ('g','Your door is open too.',1.15,'*Your* door/is open too.'),
 ('h','But',.15,'But')]

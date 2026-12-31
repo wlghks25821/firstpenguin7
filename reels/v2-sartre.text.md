@@ -18,8 +18,8 @@ NOBODY IS WATCHING
 | 0:22 | No one saw him. The shame was real. |
 | 0:25 | Jean-Paul Sartre wrote a hell with no fire. Just three people, and no mirrors. |
 | 0:31 | Then the door opens. And nobody leaves. |
-| 0:35 | One man stays, to change her mind about him. |
-| 0:38 | Your door is open too. |
+| 0:35 | “Hell,” he wrote, “is other people.” |
+| 0:37 | Your door is open too. |
 | 0:40 | But |
 
 ## 게시글 캡션
@@ -27,15 +27,16 @@ You are still performing for someone who isn't watching. 👁️
 
 You post it. You check. You delete it. You check again. Nobody said a word.
 
-Jean-Paul Sartre described a man at a keyhole who hears footsteps and burns with shame. Then he sees the hallway is empty. In his play No Exit, hell has no fire. Just other people, and their opinion of you.
+Jean-Paul Sartre described a man at a keyhole who hears footsteps and burns with shame. Then he sees the hallway is empty. In his play No Exit, hell has no fire. Just three people. The door opens, and nobody leaves. 🚪
 
-The door opens. Nobody leaves. 🚪
+"Hell is other people." Jean-Paul Sartre, No Exit (1944)
 
 What did you delete because of what someone might think?
 
 Music: "Heart of Nowhere" Kevin MacLeod (incompetech.com)
 Licensed under Creative Commons: By Attribution 4.0
 http://creativecommons.org/licenses/by/4.0/
+Photo: Hufvudstadsbladet, JOKA, Finnish Heritage Agency, 1965, CC BY 4.0 (cut out, toned)
 
 #philosophy #sartre #existentialism #overthinking #noexit
 
@@ -48,14 +49,15 @@ You are performing for someone who isn't watching
 ## 유튜브 설명
 You post it. You check. You delete it. You check again. Nobody said a word.
 
-Jean-Paul Sartre described a man at a keyhole who hears footsteps and burns with shame. Then he sees the hallway is empty. In his play No Exit, hell has no fire. Just other people, and their opinion of you.
+Jean-Paul Sartre described a man at a keyhole who hears footsteps and burns with shame. Then he sees the hallway is empty. In his play No Exit, hell has no fire. Just three people. The door opens, and nobody leaves. 🚪
 
-The door opens. Nobody leaves. 🚪
+"Hell is other people." Jean-Paul Sartre, No Exit (1944)
 
 What did you delete because of what someone might think?
 
 Music: "Heart of Nowhere" Kevin MacLeod (incompetech.com)
 Licensed under Creative Commons: By Attribution 4.0
 http://creativecommons.org/licenses/by/4.0/
+Photo: Hufvudstadsbladet, JOKA, Finnish Heritage Agency, 1965, CC BY 4.0 (cut out, toned)
 
 #philosophy #sartre #existentialism
