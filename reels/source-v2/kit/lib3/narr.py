@@ -3,7 +3,7 @@ from tts import *;import importlib.util as u
 sp=u.spec_from_file_location('L',D+'/lines.py');q=u.module_from_spec(sp);sp.loader.exec_module(q)
 from faster_whisper import WhisperModel
 m=WhisperModel('asr/m',device='cpu',compute_type='int8',cpu_threads=2);tot=.1
-R={'Schopenhauer':'Shopen-hower','Sartre':'Sart'}
+R={'Schopenhauer':'Shopen-hower','Sartre':'Sart','Nietzsche':'Neecha','amor fati':'ah-mor fah-tee'}
 for i,tx,p,_ in q.L:
     if len(sys.argv)>3 and i not in sys.argv[3:]:continue
     s=tx

@@ -1,0 +1,17 @@
+L=[
+('a1',"You don't need a new you.",.3,"You don't need/a *new you.*"),
+('a2','They sell you one every January.',.45,'They *sell* you one/every *January.*'),
+('b1','New gym.',.16,'New *gym.*'),
+('b2','New diet.',.16,'New *diet.*'),
+('b3','New diary.',.16,'New *diary.*'),
+('b4','Gone by February.',.5,'*Gone*/by February.'),
+('n','You write a list of everything wrong with you. And you call it hope.',.5,'You write a list/of everything/*wrong* with you.|And you call it/*hope.*'),
+('k1','One January, a man wrote a different list. He was sick, alone, and nearly blind.',.45,'One January,/a man wrote a/*different* list.|He was *sick,*|*alone,*|and nearly/*blind.*'),
+('k2','He did not ask for a better life. He promised to love this one.',.4,'He did not ask/for a *better* life.|He promised/to love *this* one.'),
+('s','Friedrich Nietzsche called it amor fati. Love of fate.',.5,'*Friedrich/Nietzsche*|called it/*amor fati.*|*Love* of fate.'),
+('q','Let that henceforth be my love, he wrote.',.55,'“Let that henceforth/be my *love*,”/he wrote.'),
+('d','The bad year. The wrong turn. The one who left.',.4,'The *bad* year.|The *wrong* turn.|The one/who *left.*'),
+('r','You are made of all of it.',.5,'You are made/of *all* of it.'),
+('f',"So this year, don't start over.",.35,"So this year,/don't start *over.*"),
+('g','Say yes.',1.2,'Say *yes.*'),
+('h','Because',.15,'Because')]

@@ -92,3 +92,15 @@ Photo Archive, Finnish Heritage Agency, CC BY 4.0, background removed and toned.
 https://commons.wikimedia.org/wiki/File:The_French_Philosopher_Jean-Paul_Sartre_1965_(JOKAHBL3E_F08-3).tif
 Vesalius skeleton as in the other v2 videos. Eyes, doors, phone, mirror and flames are original drawings.
 Based on: Jean-Paul Sartre, Being and Nothingness (1943), "The Look"; No Exit (1944).
+
+## v2-nietzsche.mp4
+
+Music: "Reawakening" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+
+Images (Wikimedia Commons, public domain):
+Friedrich Nietzsche, 1882, photograph by Gustav Schultze https://commons.wikimedia.org/wiki/File:Nietzsche1882.jpg
+Albrecht Dürer, Melencolia I, 1514 https://commons.wikimedia.org/wiki/File:Melencolia_I_(Durero).jpg
+Flammarion engraving, 1888, as in the YouTube banner. Everything else is original drawing.
+Quoted: Friedrich Nietzsche, The Joyful Wisdom (The Gay Science), section 276, "For the New Year", tr. Thomas Common (public domain).

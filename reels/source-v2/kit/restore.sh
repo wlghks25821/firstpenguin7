@@ -7,5 +7,6 @@ sed -i "s#/tmp/claude-0/s/207064010104/scratchpad/#$W/#g" $(grep -rl '/tmp/claud
 ( python3 -m venv v; v/bin/pip -q install sherpa-onnx==2.0.4 faster-whisper==1.2.1 numpy soundfile scipy pillow opencv-python-headless 2>&1 | tail -2 ) &
 curl -sfL "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Immersed.mp3" -o bgm/immersed.mp3 &
 curl -sfL "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Lost%20Time.mp3" -o bgm/lost.mp3 &
+curl -sfL "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Reawakening.mp3" -o bgm/reawak.mp3 &
 curl -sfL "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Heart%20of%20Nowhere.mp3" -o bgm/heart.mp3 &
 wait; ls model asr/m bgm; echo RESTORED
