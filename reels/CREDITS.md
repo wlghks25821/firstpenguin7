@@ -104,3 +104,15 @@ Friedrich Nietzsche, 1882, photograph by Gustav Schultze https://commons.wikimed
 Albrecht Dürer, Melencolia I, 1514 https://commons.wikimedia.org/wiki/File:Melencolia_I_(Durero).jpg
 Flammarion engraving, 1888, as in the YouTube banner. Everything else is original drawing.
 Quoted: Friedrich Nietzsche, The Joyful Wisdom (The Gay Science), section 276, "For the New Year", tr. Thomas Common (public domain).
+
+## v2-seneca.mp4
+
+Music: "Rumination" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+
+Images (Wikimedia Commons, public domain):
+Francisco Goya, Los Caprichos No. 43, El sueño de la razon produce monstruos, 1799 (Museo del Prado) https://commons.wikimedia.org/wiki/File:Museo_del_Prado_-_Goya_-_Caprichos_-_No._43_-_El_sue%C3%B1o_de_la_razon_produce_monstruos.jpg
+Lucas Vorsterman after Rubens, portrait of Seneca after the antique (the "Pseudo-Seneca" bust; long taken for Seneca, identity uncertain) https://commons.wikimedia.org/wiki/File:0_Portrait_de_S%C3%A9n%C3%A8que_d%27apr%C3%A8s_l%27antique_-_Lucas_Vorsterman.JPG
+Everything else is original drawing.
+Quoted: Seneca, Moral Letters to Lucilius, Letter 13, tr. Richard M. Gummere (public domain in the US).

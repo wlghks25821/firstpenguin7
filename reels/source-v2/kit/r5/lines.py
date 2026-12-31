@@ -1,0 +1,18 @@
+L=[
+('a1','This year has already gone wrong.',.12,'This year/has already gone/*wrong.*'),
+('a2','In your head.',.4,'In your/*head.*'),
+('b1','You lost the job.',.14,'You *lost*/the job.'),
+('b2','You got sick.',.14,'You got/*sick.*'),
+('b3','They left.',.4,'They *left.*'),
+('n','It is January. None of it happened.',.45,'It is/*January.*|*None* of it/happened.'),
+('p',"You are grieving a year you haven't lived.",.5,"You are *grieving*/a year you/*haven't* lived."),
+('k1','One man had real trouble. One emperor exiled him. Another ordered his death.',.5,'One man had/*real* trouble.|One emperor/*exiled* him.|Another ordered/his *death.*'),
+('s','Seneca wrote to a friend.',.25,'*Seneca*/wrote to a friend:'),
+('q','We suffer more often in imagination than in reality.',.5,'“We *suffer*/more often|in *imagination*/than in reality.”'),
+('e','A small thing throws a very big shadow.',.45,'A *small* thing/throws a very/big *shadow.*'),
+('d',"Think of last year's disasters. How many ever came?",.45,"Think of last/year's *disasters.*|How many/ever *came?*"),
+('o','You paid for all of them anyway.',.45,'You *paid* for/all of them/*anyway.*'),
+('f','So make one promise this year.',.35,'So make *one*/promise this year.'),
+('r','Suffer once. Only if it comes.',.45,'Suffer *once.*|Only *if*/it comes.'),
+('g','Leave tomorrow in tomorrow.',1.25,'Leave *tomorrow*/in tomorrow.'),
+('h','Or',.15,'Or')]
