@@ -34,7 +34,7 @@ for a,e in((Q['k1'],Q['cht']),(Q['k2'],Q['d']-.1),(Q['d'],Q['top']),(Q['e'],Q['m
 for x in(.2,.4,.55):add(fx,boom(),Q['fell']+x,.16)
 for i in range(6):add(fx,noise(.12,1800,7000)*np.exp(-np.linspace(0,5,5292)),Q['ans']+i*.14+.22,.12,(-1)**i*.4)
 for i in range(34):add(fx,noise(.07,500,3000)*np.exp(-np.linspace(0,5,3087)),Q['by']+.27+i/34*(Q['more']+.25-Q['by']),.09,R.uniform(-.5,.5))
-IN,SW,CUT=Q['c']-.3,T['g']['e'],Q['h']
+IN,SW,CUT=Q['ans']-.3,T['g']['e'],Q['h']
 
 for i,*_ in L:
     x,_s=sf.read(f's3/n9_{i}.wav');k=int(.004*_s);x[:k]*=np.linspace(0,1,k);x[-k:]*=np.linspace(1,0,k);z=int(T[i]['s']*SR);x=x[:N-z];vo[z:z+len(x)]+=x
