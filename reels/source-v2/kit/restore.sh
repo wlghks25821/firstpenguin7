@@ -10,4 +10,5 @@ curl -sfL "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Lost%20Tim
 curl -sfL "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Reawakening.mp3" -o bgm/reawak.mp3 &
 curl -sfL "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Heart%20of%20Nowhere.mp3" -o bgm/heart.mp3 &
 curl -sfL "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Rumination.mp3" -o bgm/rumin.mp3 &
+curl -sfL "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Evening.mp3" -o bgm/evening.mp3 &
 wait; ls model asr/m bgm; echo RESTORED

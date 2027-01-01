@@ -116,3 +116,12 @@ Francisco Goya, Los Caprichos No. 43, El sueño de la razon produce monstruos, 1
 Lucas Vorsterman after Rubens, portrait of Seneca after the antique (the "Pseudo-Seneca" bust; long taken for Seneca, identity uncertain) https://commons.wikimedia.org/wiki/File:0_Portrait_de_S%C3%A9n%C3%A8que_d%27apr%C3%A8s_l%27antique_-_Lucas_Vorsterman.JPG
 Everything else is original drawing.
 Quoted: Seneca, Moral Letters to Lucilius, Letter 13, tr. Richard M. Gummere (public domain in the US).
+
+## v2-pendulum.mp4
+
+Music: "Evening" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+
+Images (public domain): Schopenhauer 1859 photograph and Vesalius skeleton (1543, p. 164), as in the other v2 videos. Everything else is original drawing.
+Quoted: Arthur Schopenhauer, The World as Will and Idea, vol. 1, section 57, tr. Haldane and Kemp (public domain). The source sentence begins "Thus its life swings like a pendulum"; the opening "Thus its" is left out.
